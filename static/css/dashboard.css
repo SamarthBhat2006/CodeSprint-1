@@ -1,0 +1,133 @@
+/* Dashboard Page Layout */
+.dashboard-layout {
+    display: flex;
+    min-height: 100vh;
+    background-color: var(--surface-void-canvas);
+}
+
+/* Sidebar Styling - Blueprint outlined */
+.sidebar {
+    width: 240px;
+    background-color: var(--surface-carbon-surface);
+    border-right: 1px dashed var(--color-void);
+    padding: var(--spacing-24) var(--spacing-16);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.sidebar-title {
+    margin-bottom: var(--spacing-34);
+    padding-left: var(--spacing-8);
+}
+
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-8);
+    list-style: none;
+    padding: 0;
+}
+
+.sidebar-nav-item a {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-12);
+    padding: var(--spacing-10) var(--spacing-12);
+    border-radius: var(--radius-nav);
+    font-size: var(--text-body-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-steel);
+    transition: all 0.15s ease-in-out;
+}
+
+.sidebar-nav-item a:hover,
+.sidebar-nav-item.active a {
+    color: var(--color-paper);
+    background-color: var(--color-void);
+    border: 1px dashed var(--color-graphite);
+}
+
+.sidebar-footer {
+    margin-top: auto;
+    padding-top: var(--spacing-20);
+    border-top: 1px solid var(--color-graphite);
+    font-size: var(--text-caption);
+    color: var(--color-ash);
+}
+
+/* Main Dashboard Workspace */
+.main-workspace {
+    flex-grow: 1;
+    padding: var(--spacing-34);
+    overflow-y: auto;
+}
+
+.workspace-header {
+    margin-bottom: var(--spacing-44);
+    border-bottom: 1px dashed var(--color-carbon);
+    padding-bottom: var(--spacing-20);
+}
+
+/* Statistics Grid & Blueprint Cards */
+.metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--spacing-20);
+    margin-bottom: var(--spacing-34);
+}
+
+.metric-card {
+    background-color: var(--surface-carbon-surface);
+    border: 1px dashed var(--color-void);
+    border-radius: var(--radius-md);
+    padding: var(--spacing-20);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-8);
+    position: relative;
+}
+
+.metric-label {
+    font-family: var(--font-geist-mono);
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-steel);
+}
+
+.metric-value {
+    font-size: 32px;
+    font-weight: var(--font-weight-w1000);
+    color: var(--color-paper);
+    line-height: 1;
+}
+
+.metric-accent {
+    position: absolute;
+    top: var(--spacing-20);
+    right: var(--spacing-20);
+    width: 6px;
+    height: 6px;
+    background-color: var(--color-periwinkle-annotation);
+    border-radius: 50%;
+}
+
+/* Status Badges */
+.badge-wireframe {
+    font-family: var(--font-geist-mono);
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: var(--radius-tags);
+    border: 1px solid var(--color-steel);
+    background: transparent;
+    color: var(--color-steel);
+}
+
+.badge-wireframe-active {
+    border-color: var(--color-periwinkle-annotation);
+    color: var(--color-periwinkle-annotation);
+}

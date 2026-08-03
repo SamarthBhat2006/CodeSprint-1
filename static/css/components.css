@@ -1,0 +1,158 @@
+/* Dashed Section Container */
+.dashed-container {
+    border: 1px dashed var(--color-carbon);
+    padding: var(--spacing-44) var(--spacing-24);
+    background-color: var(--color-void);
+    position: relative;
+}
+
+.dashed-container-carbon {
+    border: 1px dashed var(--color-void);
+    padding: var(--spacing-44) var(--spacing-24);
+    background-color: var(--color-carbon);
+    position: relative;
+}
+
+/* Hero Spotlight Banner with Radial Light Wash */
+.hero-spotlight {
+    background: radial-gradient(circle, var(--color-carbon) 0%, var(--color-void) 100%);
+    padding: var(--spacing-100) var(--spacing-24);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    border-bottom: 1px dashed var(--color-carbon);
+}
+
+.hero-title {
+    font-size: var(--text-display);
+    line-height: var(--leading-display);
+    letter-spacing: var(--tracking-display);
+    font-weight: var(--font-weight-w1000);
+    text-transform: uppercase;
+    margin-top: var(--spacing-16);
+    margin-bottom: var(--spacing-16);
+}
+
+.hero-subtitle {
+    font-size: var(--text-body);
+    color: var(--color-steel);
+    max-width: 600px;
+    margin-bottom: var(--spacing-34);
+}
+
+/* Eyebrow Chip */
+.eyebrow-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-8);
+    border: 1px dashed var(--color-steel);
+    border-radius: var(--radius-tags);
+    padding: var(--spacing-4) var(--spacing-12);
+    font-family: var(--font-geist-mono);
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-paper);
+    background: transparent;
+}
+
+/* Outlined Pill Button (Primary Action) */
+.btn-pill-outline {
+    background: transparent !important;
+    border: 1px solid var(--color-paper) !important;
+    color: var(--color-paper) !important;
+    border-radius: var(--radius-buttons) !important;
+    padding: var(--spacing-8) var(--spacing-18) !important;
+    font-size: var(--text-body-sm);
+    font-weight: var(--font-weight-medium);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    transition: all 0.15s ease-in-out !important;
+}
+
+.btn-pill-outline:hover {
+    background-color: var(--color-paper) !important;
+    color: var(--color-void) !important;
+}
+
+/* Ghost Button */
+.btn-ghost {
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    color: var(--color-steel) !important;
+    font-size: var(--text-body-sm);
+    padding: var(--spacing-8) var(--spacing-18) !important;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    transition: all 0.15s ease-in-out !important;
+}
+
+.btn-ghost:hover {
+    color: var(--color-paper) !important;
+}
+
+/* Technical Wireframe Table */
+.table-wireframe {
+    width: 100%;
+    margin-bottom: var(--spacing-24);
+    color: var(--color-paper);
+    border-collapse: collapse;
+    font-family: var(--font-geist-mono);
+}
+
+.table-wireframe th {
+    font-size: var(--text-caption);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-steel);
+    border-bottom: 1px dashed var(--color-graphite);
+    padding: var(--spacing-12) var(--spacing-16);
+    text-align: left;
+}
+
+.table-wireframe td {
+    font-size: var(--text-body-sm);
+    padding: var(--spacing-12) var(--spacing-16);
+    border-bottom: 1px solid var(--color-carbon);
+    color: var(--color-ash);
+}
+
+.table-wireframe tr:hover td {
+    color: var(--color-paper);
+    background-color: rgba(28, 28, 28, 0.4);
+}
+
+/* Checklist and Periwinkle Check Icon */
+.checklist-item {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-10);
+    margin-bottom: var(--spacing-10);
+    font-size: var(--text-body-sm);
+    color: var(--color-ash);
+}
+
+.checklist-icon {
+    color: var(--color-periwinkle-annotation);
+}
+
+/* Monogram Logo */
+.monogram-logo {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-8);
+    font-weight: var(--font-weight-medium);
+    font-size: var(--text-body);
+    color: var(--color-paper);
+    text-transform: uppercase;
+}
+
+.monogram-logo span {
+    border: 1px solid var(--color-paper);
+    padding: 2px 6px;
+    border-radius: var(--radius-md);
+    font-family: var(--font-geist-mono);
+    font-size: 12px;
+}

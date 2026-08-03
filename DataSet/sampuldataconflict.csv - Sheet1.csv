@@ -1,0 +1,46 @@
+ ,Exam Type,Date,Time Slot,Faculty Name,Room Number,Status
+1,CIE,2026-10-10,09:00 AM - 11:00 AM,Dr.Sadhana Rai,101,Assigned
+2,CIE,2026-10-10,09:00 AM - 11:00 AM,Dr.Sadhana Rai,102,Assigned
+3,CIE,2026-10-10,09:00 AM - 11:00 AM,Mr.Duddela Sai Prashanth,103,Assigned
+4,CIE,2026-10-10,09:00 AM - 11:00 AM,Ms.Soumya Kulal,104,Assigned
+5,CIE,2026-10-10,09:00 AM - 11:00 AM,Ms.Deeksha J S,105,Assigned
+6,CIE,2026-10-10,09:00 AM - 11:00 AM,Mrs.Shwetha Naik,106,Assigned
+7,CIE,2026-10-10,09:00 AM - 11:00 AM,Mrs.Shruthi Vishwajeeth,107,Assigned
+8,CIE,2026-10-10,09:00 AM - 11:00 AM,Ms.Shreekshitha,108,Assigned
+9,CIE,2026-10-10,09:00 AM - 11:00 AM,Mrs Sangeetha M S,109,Assigned
+10,CIE,2026-10-10,09:00 AM - 11:00 AM,Mr.Sharathchandra Bhat,110,Assigned
+11,CIE,2026-10-10,09:00 AM - 11:00 AM,MR.Ganaraj K,111,Assigned
+12,CIE,2026-10-10,09:00 AM - 11:00 AM,Dr.Jayashri T R,112,Assigned
+13,CIE,2026-10-10,09:00 AM - 11:00 AM,Mrs Rajeshwari Shettigar,113,Assigned
+14,CIE,2026-10-10,09:00 AM - 11:00 AM,Mrs Chaitrika T,114,Assigned
+15,CIE,2026-10-10,09:00 AM - 11:00 AM,Dr.Pushpalatha K,115,Assigned
+16,CIE,2026-10-11,02:00 PM - 04:00 PM,Dr.Sadhana Rai,201,Assigned
+17,CIE,2026-10-11,02:00 PM - 04:00 PM,Dr.Gurusiddayya Hiremath,202,Assigned
+18,CIE,2026-10-11,02:00 PM - 04:00 PM,Mr.Duddela Sai Prashanth,203,Assigned
+19,CIE,2026-10-11,02:00 PM - 04:00 PM,Ms.Soumya Kulal,204,Assigned
+20,CIE,2026-10-11,02:00 PM - 04:00 PM,Ms.Deeksha J S,205,Assigned
+21,CIE,2026-10-11,02:00 PM - 04:00 PM,Mrs.Shwetha Naik,206,Assigned
+22,CIE,2026-10-11,02:00 PM - 04:00 PM,Mrs.Shruthi Vishwajeeth,207,Assigned
+23,CIE,2026-10-11,02:00 PM - 04:00 PM,Ms.Shreekshitha,208,Assigned
+24,CIE,2026-10-11,02:00 PM - 04:00 PM,Mrs Sangeetha M S,209,Assigned
+25,CIE,2026-10-11,02:00 PM - 04:00 PM,Mr.Sharathchandra Bhat,210,Assigned
+26,CIE,2026-10-11,02:00 PM - 04:00 PM,MR.Ganaraj K,211,Assigned
+27,CIE,2026-10-11,02:00 PM - 04:00 PM,Dr.Jayashri T R,212,Assigned
+28,CIE,2026-10-11,02:00 PM - 04:00 PM,Mrs Rajeshwari Shettigar,213,Assigned
+29,CIE,2026-10-11,02:00 PM - 04:00 PM,Mrs Chaitrika T,214,Assigned
+30,CIE,2026-10-11,02:00 PM - 04:00 PM,Dr.Pushpalatha K,215,Assigned
+31,SEE,2026-10-12,09:00 AM - 12:00 PM,Dr.Sadhana Rai,301,Assigned
+32,SEE,2026-10-12,09:00 AM - 12:00 PM,Dr.Gurusiddayya Hiremath,302,Assigned
+33,SEE,2026-10-12,09:00 AM - 12:00 PM,Mr.Duddela Sai Prashanth,303,Assigned
+34,SEE,2026-10-12,09:00 AM - 12:00 PM,Ms.Soumya Kulal,304,Assigned
+35,SEE,2026-10-12,09:00 AM - 12:00 PM,Ms.Deeksha J S,305,Assigned
+36,SEE,2026-10-12,09:00 AM - 12:00 PM,Mrs.Shwetha Naik,306,Assigned
+37,SEE,2026-10-12,09:00 AM - 12:00 PM,Mrs.Shruthi Vishwajeeth,307,Assigned
+38,SEE,2026-10-12,09:00 AM - 12:00 PM,Ms.Shreekshitha,308,Assigned
+39,SEE,2026-10-12,09:00 AM - 12:00 PM,Mrs Sangeetha M S,309,Assigned
+40,SEE,2026-10-12,09:00 AM - 12:00 PM,Mr.Sharathchandra Bhat,310,Assigned
+41,SEE,2026-10-12,09:00 AM - 12:00 PM,MR.Ganaraj K,311,Assigned
+42,SEE,2026-10-12,09:00 AM - 12:00 PM,Dr.Jayashri T R,312,Assigned
+43,SEE,2026-10-12,09:00 AM - 12:00 PM,Mrs Rajeshwari Shettigar,313,Assigned
+44,SEE,2026-10-12,09:00 AM - 12:00 PM,Mrs Chaitrika T,314,Assigned
+45,SEE,2026-10-12,09:00 AM - 12:00 PM,Dr.Pushpalatha K,315,Assigned

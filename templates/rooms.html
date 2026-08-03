@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classrooms — Classroom & Faculty Allocation System</title>
+    <!-- Bootstrap 5 Grid & Utilities -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Centralized System Stylesheets -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/variables.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+<body>
+
+<div class="dashboard-layout">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="sidebar-title">
+            <div class="monogram-logo">
+                <span>[I]</span> INDEX ALLOC
+            </div>
+        </div>
+
+        <nav class="mt-4">
+            <ul class="sidebar-nav">
+                <li class="sidebar-nav-item">
+                    <a href="/dashboard">
+                        <span>■</span> DASHBOARD
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/faculty">
+                        <span>▲</span> FACULTY ROSTER
+                    </a>
+                </li>
+                <li class="sidebar-nav-item active">
+                    <a href="/rooms">
+                        <span>◆</span> CLASSROOMS
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/exams">
+                        <span>▼</span> EXAM SCHEDULE
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/allocations">
+                        <span>◎</span> ALLOCATIONS
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/audit-log">
+                        <span>▤</span> AUDIT LOG
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="micro-label mb-2">Logged in as</div>
+            <div class="text-white fw-bold">{{ session['user_name'] }}</div>
+            <div class="text-muted text-uppercase" style="font-size: 10px;">{{ session['user_role'] }}</div>
+            <a href="/logout" class="btn btn-link p-0 text-decoration-none text-danger mt-3 d-inline-block" style="font-size: 12px; font-family: var(--font-geist-mono);">
+                ➔ TERMINATE SESSION
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-workspace">
+        <header class="workspace-header d-flex justify-content-between align-items-center">
+            <div>
+                <span class="micro-label">PHYSICAL CAPACITY CONTROL</span>
+                <h1 class="mt-1 text-uppercase">CLASSROOM MANAGEMENT</h1>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <input type="text" class="form-control-custom" placeholder="Search classrooms..." data-search-table="rooms-table" style="width: 250px;">
+                <button class="btn-pill-outline" onclick="openAddForm()">Add Classroom</button>
+            </div>
+        </header>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert-custom mb-4" role="alert">
+                        <span>{{ message }}</span>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close" style="font-size: 10px;"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="row g-4">
+            <!-- Left: Classrooms Table -->
+            <div class="col-lg-8">
+                <div class="dashed-container">
+                    <table class="table-wireframe" id="rooms-table">
+                        <thead>
+                            <tr>
+                                <th>Room Number</th>
+                                <th>Capacity</th>
+                                <th>Building</th>
+                                <th>Floor</th>
+                                <th>Status</th>
+                                <th style="text-align: right;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in rooms_list %}
+                            <tr>
+                                <td class="fw-bold text-white">{{ r.room_number }}</td>
+                                <td>
+                                    <span class="badge-wireframe">
+                                        {{ r.capacity }} seats
+                                    </span>
+                                </td>
+                                <td>{{ r.building }}</td>
+                                <td>{{ r.floor }}</td>
+                                <td>
+                                    <span class="badge-wireframe {% if r.is_available == 1 %}badge-wireframe-active{% endif %}">
+                                        {{ 'AVAILABLE' if r.is_available == 1 else 'UNAVAILABLE' }}
+                                    </span>
+                                </td>
+                                <td style="text-align: right;">
+                                    <button class="btn btn-link p-0 text-white me-3 text-uppercase" style="font-size: 11px; font-family: var(--font-geist-mono);" onclick="openEditForm({{ r | tojson }})">Edit</button>
+                                    <a href="/rooms/delete/{{ r.id }}" class="text-danger text-uppercase" style="font-size: 11px; font-family: var(--font-geist-mono);" onclick="return confirm('Are you sure you want to remove this classroom?')">Delete</a>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center py-4">No classroom records found in system database.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Right: Dynamic Blueprint Form Panel -->
+            <div class="col-lg-4">
+                <div class="dashed-container-carbon" id="form-container">
+                    <span class="micro-label" id="form-action-label">REGISTER ASSET</span>
+                    <h3 class="my-3 text-uppercase" id="form-title">ADD CLASSROOM</h3>
+                    
+                    <form action="/rooms" method="POST" id="rooms-form">
+                        <input type="hidden" name="room_id" id="room_id">
+                        
+                        <div class="mb-3">
+                            <span class="micro-label mb-1 d-block">Room Number</span>
+                            <input type="text" class="form-control-custom w-100" name="room_number" id="room_number" required placeholder="e.g. LH-101">
+                        </div>
+
+                        <div class="mb-3">
+                            <span class="micro-label mb-1 d-block">Seating Capacity</span>
+                            <input type="number" class="form-control-custom w-100" name="capacity" id="capacity" min="10" max="200" required placeholder="e.g. 50">
+                        </div>
+
+                        <div class="mb-3">
+                            <span class="micro-label mb-1 d-block">Building</span>
+                            <input type="text" class="form-control-custom w-100" name="building" id="building" required placeholder="e.g. Main Block">
+                        </div>
+
+                        <div class="mb-3">
+                            <span class="micro-label mb-1 d-block">Floor Number</span>
+                            <input type="number" class="form-control-custom w-100" name="floor" id="floor" min="0" max="10" required placeholder="e.g. 1">
+                        </div>
+
+                        <div class="mb-4">
+                            <span class="micro-label mb-1 d-block">Asset Availability Status</span>
+                            <select class="form-control-custom w-100" name="is_available" id="is_available">
+                                <option value="1">Available for Scheduling</option>
+                                <option value="0">Locked / Maintenance</option>
+                            </select>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn-pill-outline flex-grow-1" id="form-submit-btn">Save Asset</button>
+                            <button type="button" class="btn-ghost" onclick="resetForm()">Cancel</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Bootstrap 5 JS Bundle -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Centralized Script -->
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script>
+    function resetForm() {
+        document.getElementById("rooms-form").reset();
+        document.getElementById("room_id").value = "";
+        document.getElementById("form-title").textContent = "ADD CLASSROOM";
+        document.getElementById("form-action-label").textContent = "REGISTER ASSET";
+        document.getElementById("rooms-form").action = "/rooms";
+        document.getElementById("form-submit-btn").textContent = "Save Asset";
+    }
+
+    function openAddForm() {
+        resetForm();
+        document.getElementById("room_number").focus();
+    }
+
+    function openEditForm(room) {
+        document.getElementById("room_id").value = room.id;
+        document.getElementById("room_number").value = room.room_number;
+        document.getElementById("capacity").value = room.capacity;
+        document.getElementById("building").value = room.building;
+        document.getElementById("floor").value = room.floor;
+        document.getElementById("is_available").value = room.is_available;
+
+        document.getElementById("form-title").textContent = "EDIT CLASSROOM";
+        document.getElementById("form-action-label").textContent = "MODIFY ASSET DETAILS";
+        document.getElementById("rooms-form").action = "/rooms/edit/" + room.id;
+        document.getElementById("form-submit-btn").textContent = "Update Asset";
+        document.getElementById("room_number").focus();
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — Classroom & Faculty Allocation System</title>
+    <!-- Bootstrap 5 Grid & Utilities -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Centralized System Stylesheets -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/variables.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+    
+    <style>
+        body {
+            background-color: var(--surface-void-canvas);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: var(--spacing-24);
+        }
+
+        .login-card {
+            background-color: var(--surface-carbon-surface);
+            border: 1px dashed var(--color-void);
+            border-radius: var(--radius-featuretiles);
+            padding: var(--spacing-44);
+            max-width: 420px;
+            width: 100%;
+            position: relative;
+        }
+
+        /* Subtle radial wash behind card to simulate focused desk lamp */
+        .spotlight-radial {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(28,28,28,0.6) 0%, rgba(0,0,0,0) 70%);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .login-header {
+            font-size: var(--text-heading);
+            letter-spacing: var(--tracking-heading);
+            font-weight: var(--font-weight-w1000);
+            text-transform: uppercase;
+            text-align: center;
+            margin-bottom: var(--spacing-8);
+        }
+        
+        .login-subtitle {
+            font-size: var(--text-body-sm);
+            color: var(--color-steel);
+            text-align: center;
+            margin-bottom: var(--spacing-34);
+        }
+    </style>
+</head>
+<body>
+
+<div class="spotlight-radial"></div>
+
+<div class="login-card">
+    <!-- Monogram System Logo -->
+    <div class="d-flex justify-content-center mb-4">
+        <div class="monogram-logo">
+            <span>[I]</span> INDEX ALLOCATOR
+        </div>
+    </div>
+
+    <div class="login-header">SIGN IN</div>
+    <div class="login-subtitle">System blueprint access portal</div>
+
+    <!-- Flash Messages (Dashed warning alerts) -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert-custom mb-4" role="alert">
+                    <span>{{ message }}</span>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close" style="font-size: 10px;"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <form action="/login" method="POST">
+        <div class="mb-3">
+            <span class="micro-label d-block mb-2">Username</span>
+            <input type="text" class="form-control-custom w-100" id="username" name="username" required placeholder="e.g., admin">
+        </div>
+        
+        <div class="mb-4">
+            <span class="micro-label d-block mb-2">Password</span>
+            <input type="password" class="form-control-custom w-100" id="password" name="password" required placeholder="e.g., admin123">
+        </div>
+
+        <button type="submit" class="btn-pill-outline w-100 py-2">Initialize Session</button>
+    </form>
+</div>
+
+<!-- Bootstrap 5 JS Bundle -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Centralized Script -->
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

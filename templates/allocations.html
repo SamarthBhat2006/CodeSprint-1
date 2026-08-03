@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Allocations — Classroom & Faculty Allocation System</title>
+    <!-- Bootstrap 5 Grid & Utilities -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Centralized System Stylesheets -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/variables.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+<body>
+
+<div class="dashboard-layout">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="sidebar-title">
+            <div class="monogram-logo">
+                <span>[I]</span> INDEX ALLOC
+            </div>
+        </div>
+
+        <nav class="mt-4">
+            <ul class="sidebar-nav">
+                <li class="sidebar-nav-item">
+                    <a href="/dashboard">
+                        <span>■</span> DASHBOARD
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/faculty">
+                        <span>▲</span> FACULTY ROSTER
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/rooms">
+                        <span>◆</span> CLASSROOMS
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/exams">
+                        <span>▼</span> EXAM SCHEDULE
+                    </a>
+                </li>
+                <li class="sidebar-nav-item active">
+                    <a href="/allocations">
+                        <span>◎</span> ALLOCATIONS
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/audit-log">
+                        <span>▤</span> AUDIT LOG
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="micro-label mb-2">Logged in as</div>
+            <div class="text-white fw-bold">{{ session['user_name'] }}</div>
+            <div class="text-muted text-uppercase" style="font-size: 10px;">{{ session['user_role'] }}</div>
+            <a href="/logout" class="btn btn-link p-0 text-decoration-none text-danger mt-3 d-inline-block" style="font-size: 12px; font-family: var(--font-geist-mono);">
+                ➔ TERMINATE SESSION
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-workspace">
+        <header class="workspace-header d-flex justify-content-between align-items-center">
+            <div>
+                <span class="micro-label">SCHEDULING RESOLUTIONS</span>
+                <h1 class="mt-1 text-uppercase">DUTY ALLOCATIONS</h1>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <a href="/reports/export/pdf" class="btn-ghost text-white text-decoration-none" style="display: inline-flex; align-items: center; gap: var(--spacing-6); font-size: 13px;">
+                    <span>⤓</span> EXPORT PDF
+                </a>
+                <a href="/reports/export/excel" class="btn-ghost text-white text-decoration-none" style="display: inline-flex; align-items: center; gap: var(--spacing-6); font-size: 13px;">
+                    <span>⤓</span> EXPORT EXCEL
+                </a>
+                <span style="color: var(--color-graphite); font-family: var(--font-geist-mono);">|</span>
+                <form action="/allocations/clear" method="POST" style="margin: 0;" onsubmit="return confirm('Clear all current assignments? This resets instructor workload counts.')">
+                    <button type="submit" class="btn-ghost text-danger" style="font-size: 13px;">Reset Table</button>
+                </form>
+                <form action="/allocations/solve" method="POST" style="margin: 0;">
+                    <button type="submit" class="btn-pill-outline" style="font-size: 13px;">Run CSP Solver</button>
+                </form>
+            </div>
+        </header>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert-custom mb-4" role="alert">
+                        <span>{{ message }}</span>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close" style="font-size: 10px;"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Solver Fail List Alert (Conflicts warning) -->
+        {% if failed_exams %}
+        <div class="dashed-container mb-4" style="border-color: #ff6b6b !important;">
+            <span class="micro-label text-danger mb-2 d-block">⚠️ UNSOLVED SCHEDULING CONFLICTS</span>
+            <p class="text-white mb-3" style="font-size: 13px;">
+                The CSP solver could not allocate resources to the following exam sessions. 
+                This usually occurs due to room capacity deficits, timing overlaps, or overloaded faculty rosters.
+            </p>
+            <table class="table-wireframe mb-0" style="font-size: 12px;">
+                <thead>
+                    <tr>
+                        <th style="color: #ff6b6b;">Subject</th>
+                        <th style="color: #ff6b6b;">Department</th>
+                        <th style="color: #ff6b6b;">Date</th>
+                        <th style="color: #ff6b6b;">Time</th>
+                        <th style="color: #ff6b6b;">Students</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for exam in failed_exams %}
+                    <tr>
+                        <td class="text-white fw-bold">{{ exam.subject }}</td>
+                        <td>{{ exam.department }}</td>
+                        <td>{{ exam.date }}</td>
+                        <td>{{ exam.start_time }} - {{ exam.end_time }}</td>
+                        <td>{{ exam.num_students }} pupils</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        <!-- Allocation Table -->
+        <div class="dashed-container">
+            <span class="micro-label mb-3 d-block">CURRENT DUTY ROSTER</span>
+            <table class="table-wireframe">
+                <thead>
+                    <tr>
+                        <th>Subject</th>
+                        <th>Dept</th>
+                        <th>Exam Date</th>
+                        <th>Timing</th>
+                        <th>Allocated Room</th>
+                        <th>Invigilator Faculty</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in allocations_list %}
+                    <tr>
+                        <td class="fw-bold text-white">{{ a.subject }}</td>
+                        <td>{{ a.exam_dept }}</td>
+                        <td>{{ a.date }}</td>
+                        <td>{{ a.start_time }} - {{ a.end_time }}</td>
+                        <td>
+                            <span class="badge-wireframe">
+                                {{ a.room_number }} (Cap: {{ a.capacity }})
+                            </span>
+                        </td>
+                        <td>
+                            {% if a.faculty_name %}
+                            <span class="text-white fw-bold">{{ a.faculty_name }}</span> 
+                            <span class="text-muted">({{ a.faculty_dept }})</span>
+                            {% else %}
+                            <span class="text-danger">UNASSIGNED / NONE</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <button class="btn btn-link p-0 text-white text-uppercase" 
+                                    style="font-size: 11px; font-family: var(--font-geist-mono);"
+                                    onclick="openOverrideModal({{ a | tojson }})">
+                                Override
+                            </button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center py-4">No invigilator allocations recorded. Click "Run CSP Solver" to generate assignments.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+
+<!-- Manual Override Modal Dialog -->
+<div class="modal fade" id="overrideModal" tabindex="-1" aria-labelledby="overrideModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content" style="background-color: var(--surface-carbon-surface); border: 1px dashed var(--color-periwinkle-annotation); border-radius: var(--radius-featuretiles);">
+            <div class="modal-header border-0 pb-0">
+                <span class="micro-label" id="overrideModalLabel">MANUAL OVERRIDE PIPELINE</span>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="/allocations/override" method="POST" id="override-form">
+                <div class="modal-body">
+                    <input type="hidden" name="allocation_id" id="override_alloc_id">
+                    
+                    <div class="mb-3">
+                        <span class="micro-label mb-1 d-block">Exam Session</span>
+                        <input type="text" class="form-control-custom w-100" id="override_exam_subj" readonly style="opacity: 0.7;">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <span class="micro-label mb-1 d-block">Reassign Room</span>
+                        <select class="form-control-custom w-100" name="room_id" id="override_room_id" required>
+                            {% for r in rooms_list %}
+                            <option value="{{ r.id }}">{{ r.room_number }} (Cap: {{ r.capacity }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <span class="micro-label mb-1 d-block">Reassign Invigilator Faculty</span>
+                        <select class="form-control-custom w-100" name="faculty_id" id="override_faculty_id">
+                            <option value="">-- UNASSIGN / REMOVE INSTRUCTOR --</option>
+                            {% for f in faculty_list %}
+                            <option value="{{ f.id }}">{{ f.name }} ({{ f.department }} - Duties: {{ f.assigned_duties }}/{{ f.max_duties }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <span class="micro-label mb-1 d-block">Override Authorization Reason</span>
+                        <input type="text" class="form-control-custom w-100" name="override_reason" id="override_reason" required placeholder="e.g., Coordinator override schedule tuning">
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0 d-flex gap-2">
+                    <button type="submit" class="btn-pill-outline flex-grow-1">Apply Override</button>
+                    <button type="button" class="btn-ghost" data-bs-dismiss="modal">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Bootstrap 5 JS Bundle -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Centralized Script -->
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script>
+    function openOverrideModal(alloc) {
+        // Pre-fill modal values
+        document.getElementById("override_alloc_id").value = alloc.id;
+        document.getElementById("override_exam_subj").value = alloc.subject + " (" + alloc.exam_dept + ")";
+        document.getElementById("override_room_id").value = alloc.room_id;
+        document.getElementById("override_faculty_id").value = alloc.faculty_id || "";
+        document.getElementById("override_reason").value = "";
+
+        // Open Bootstrap Modal
+        const modal = new bootstrap.Modal(document.getElementById('overrideModal'));
+        modal.show();
+    }
+</script>
+</body>
+</html>

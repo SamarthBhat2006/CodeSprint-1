@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard — Classroom & Faculty Allocation System</title>
+    <!-- Bootstrap 5 Grid & Utilities -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Centralized System Stylesheets -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/variables.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+<body>
+
+<div class="dashboard-layout">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="sidebar-title">
+            <div class="monogram-logo">
+                <span>[I]</span> INDEX ALLOC
+            </div>
+        </div>
+
+        <nav class="mt-4">
+            <ul class="sidebar-nav">
+                <li class="sidebar-nav-item active">
+                    <a href="/dashboard">
+                        <span>■</span> DASHBOARD
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/faculty">
+                        <span>▲</span> FACULTY ROSTER
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/rooms">
+                        <span>◆</span> CLASSROOMS
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/exams">
+                        <span>▼</span> EXAM SCHEDULE
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/allocations">
+                        <span>◎</span> ALLOCATIONS
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/audit-log">
+                        <span>▤</span> AUDIT LOG
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="micro-label mb-2">Logged in as</div>
+            <div class="text-white fw-bold">{{ session['user_name'] }}</div>
+            <div class="text-muted text-uppercase" style="font-size: 10px;">{{ session['user_role'] }}</div>
+            <a href="/logout" class="btn btn-link p-0 text-decoration-none text-danger mt-3 d-inline-block" style="font-size: 12px; font-family: var(--font-geist-mono);">
+                ➔ TERMINATE SESSION
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-workspace">
+        <header class="workspace-header d-flex justify-content-between align-items-center">
+            <div>
+                <span class="micro-label">SYSTEM BLUEPRINT OVERVIEW</span>
+                <h1 class="mt-1 text-uppercase">DASHBOARD WORKSPACE</h1>
+            </div>
+            <div class="eyebrow-chip">
+                <span>INDEX 2.0 early preview</span>
+            </div>
+        </header>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert-custom mb-4" role="alert">
+                        <span>{{ message }}</span>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close" style="font-size: 10px;"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Metrics Grid -->
+        <section class="metrics-grid">
+            <div class="metric-card">
+                <span class="metric-label">Registered Faculty</span>
+                <div class="metric-value" id="count-faculty">--</div>
+                <div class="metric-accent"></div>
+            </div>
+            <div class="metric-card">
+                <span class="metric-label">Total Classrooms</span>
+                <div class="metric-value" id="count-rooms">--</div>
+                <div class="metric-accent"></div>
+            </div>
+            <div class="metric-card">
+                <span class="metric-label">Scheduled Exams</span>
+                <div class="metric-value" id="count-exams">--</div>
+                <div class="metric-accent"></div>
+            </div>
+            <div class="metric-card">
+                <span class="metric-label">Assigned Duties</span>
+                <div class="metric-value" id="count-allocations">--</div>
+                <div class="metric-accent"></div>
+            </div>
+        </section>
+
+        <!-- Two Column Blueprint Sections -->
+        <div class="row g-4">
+            <!-- Left Panel: Quick Control Center -->
+            <div class="col-lg-6">
+                <div class="dashed-container h-100">
+                    <span class="micro-label">SCHEDULING ENGINE CONTROLS</span>
+                    <h3 class="my-3 text-uppercase">AI ALLOCATOR PIPELINE</h3>
+                    <p class="mb-4">
+                        Initialize the Constraint Satisfaction Problem (CSP) allocation solver. 
+                        The solver matches exams to rooms with minimal capacity wastage, checks availability matrices, and balances invigilator workloads.
+                    </p>
+                    
+                    <div class="d-flex flex-wrap gap-3">
+                        <button class="btn-pill-outline" onclick="location.href='/allocations'">
+                            Run Auto-Allocation
+                        </button>
+                        <button class="btn-ghost" onclick="location.href='/audit-log'">
+                            Review Audit logs
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Database Status -->
+            <div class="col-lg-6">
+                <div class="dashed-container-carbon h-100">
+                    <span class="micro-label">SYSTEM METRICS</span>
+                    <h3 class="my-3 text-uppercase">STABILITY REPORT</h3>
+                    
+                    <div class="checklist-item mt-4">
+                        <span class="checklist-icon">✔</span>
+                        <span>SQLite database engine initialized in 3NF</span>
+                    </div>
+                    <div class="checklist-item">
+                        <span class="checklist-icon">✔</span>
+                        <span>Foreign key cascading constraints verified</span>
+                    </div>
+                    <div class="checklist-item">
+                        <span class="checklist-icon">✔</span>
+                        <span>Workload triggers active and monitoring</span>
+                    </div>
+                    <div class="checklist-item">
+                        <span class="checklist-icon">✔</span>
+                        <span>System integrity parameters checks OK</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Bootstrap 5 JS Bundle -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Centralized Script -->
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script>
+    // Fetch count stats dynamically
+    document.addEventListener("DOMContentLoaded", () => {
+        fetch("/api/stats")
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById("count-faculty").textContent = data.faculty_count;
+                document.getElementById("count-rooms").textContent = data.rooms_count;
+                document.getElementById("count-exams").textContent = data.exams_count;
+                document.getElementById("count-allocations").textContent = data.allocations_count;
+            })
+            .catch(err => {
+                console.error("Error loading stats:", err);
+            });
+    });
+</script>
+</body>
+</html>

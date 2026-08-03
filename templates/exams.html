@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exams Schedule — Classroom & Faculty Allocation System</title>
+    <!-- Bootstrap 5 Grid & Utilities -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Centralized System Stylesheets -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/variables.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    
+    <style>
+        .upload-dropzone {
+            border: 1px dashed var(--color-periwinkle-annotation) !important;
+            padding: var(--spacing-28);
+            border-radius: var(--radius-md);
+            text-align: center;
+            background-color: var(--color-void);
+            cursor: pointer;
+            transition: border-color 0.15s ease-in-out;
+        }
+        .upload-dropzone:hover {
+            border-color: var(--color-paper) !important;
+        }
+    </style>
+</head>
+<body>
+
+<div class="dashboard-layout">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="sidebar-title">
+            <div class="monogram-logo">
+                <span>[I]</span> INDEX ALLOC
+            </div>
+        </div>
+
+        <nav class="mt-4">
+            <ul class="sidebar-nav">
+                <li class="sidebar-nav-item">
+                    <a href="/dashboard">
+                        <span>■</span> DASHBOARD
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/faculty">
+                        <span>▲</span> FACULTY ROSTER
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/rooms">
+                        <span>◆</span> CLASSROOMS
+                    </a>
+                </li>
+                <li class="sidebar-nav-item active">
+                    <a href="/exams">
+                        <span>▼</span> EXAM SCHEDULE
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/allocations">
+                        <span>◎</span> ALLOCATIONS
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="/audit-log">
+                        <span>▤</span> AUDIT LOG
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="micro-label mb-2">Logged in as</div>
+            <div class="text-white fw-bold">{{ session['user_name'] }}</div>
+            <div class="text-muted text-uppercase" style="font-size: 10px;">{{ session['user_role'] }}</div>
+            <a href="/logout" class="btn btn-link p-0 text-decoration-none text-danger mt-3 d-inline-block" style="font-size: 12px; font-family: var(--font-geist-mono);">
+                ➔ TERMINATE SESSION
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-workspace">
+        <header class="workspace-header d-flex justify-content-between align-items-center">
+            <div>
+                <span class="micro-label">SCHEDULING DATA CONTROL</span>
+                <h1 class="mt-1 text-uppercase">EXAM SCHEDULER</h1>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <input type="text" class="form-control-custom" placeholder="Search exams..." data-search-table="exams-table" style="width: 250px;">
+                <button class="btn-pill-outline" onclick="openAddForm()">Manual Entry</button>
+            </div>
+        </header>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert-custom mb-4" role="alert">
+                        <span>{{ message }}</span>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close" style="font-size: 10px;"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Top Upload Banner -->
+        <div class="dashed-container mb-4">
+            <span class="micro-label d-block mb-3">BULK IMPORT INTERFACE</span>
+            <form action="/exams/import" method="POST" enctype="multipart/form-data" id="import-form">
+                <div class="upload-dropzone" onclick="document.getElementById('excel_file').click()">
+                    <span class="text-white d-block mb-2">📁 UPLOAD EXCEL / CSV (.xlsx, .csv)</span>
+                    <span class="text-muted" style="font-size: 12px;">Click to select file or drag it here</span>
+                    <input type="file" name="excel_file" id="excel_file" accept=".xlsx,.csv" class="d-none" onchange="this.form.submit()">
+                </div>
+            </form>
+            <div class="text-muted mt-2" style="font-size: 11px; font-family: var(--font-geist-mono);">
+                * EXPECTED FORMATS: Excel (.xlsx) containing Exams list OR CSV (.csv) containing Exam Schedules / Full Allocations
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Left: Exams Table -->
+            <div class="col-lg-8">
+                <div class="dashed-container">
+                    <table class="table-wireframe" id="exams-table">
+                        <thead>
+                            <tr>
+                                <th>Subject</th>
+                                <th>Dept</th>
+                                <th>Sem</th>
+                                <th>Date</th>
+                                <th>Timing</th>
+                                <th>Students</th>
+                                <th style="text-align: right;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for e in exams_list %}
+                            <tr>
+                                <td class="fw-bold text-white">{{ e.subject }}</td>
+                                <td>{{ e.department }}</td>
+                                <td>Semester {{ e.semester }}</td>
+                                <td>{{ e.date }}</td>
+                                <td>{{ e.start_time }} - {{ e.end_time }}</td>
+                                <td>
+                                    <span class="badge-wireframe">
+                                        {{ e.num_students }} pupils
+                                    </span>
+                                </td>
+                                <td style="text-align: right;">
+                                    <button class="btn btn-link p-0 text-white me-3 text-uppercase" style="font-size: 11px; font-family: var(--font-geist-mono);" onclick="openEditForm({{ e | tojson }})">Edit</button>
+                                    <a href="/exams/delete/{{ e.id }}" class="text-danger text-uppercase" style="font-size: 11px; font-family: var(--font-geist-mono);" onclick="return confirm('Are you sure you want to remove this exam schedule?')">Delete</a>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="7" class="text-center py-4">No exam records found in system database.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Right: Dynamic Form Panel -->
+            <div class="col-lg-4">
+                <div class="dashed-container-carbon" id="form-container">
+                    <span class="micro-label" id="form-action-label">SCHEDULING SCHEMATIC</span>
+                    <h3 class="my-3 text-uppercase" id="form-title">ADD EXAM ENTRY</h3>
+                    
+                    <form action="/exams" method="POST" id="exams-form">
+                        <input type="hidden" name="exam_id" id="exam_id">
+                        
+                        <div class="mb-3">
+                            <span class="micro-label mb-1 d-block">Subject Name</span>
+                            <input type="text" class="form-control-custom w-100" name="subject" id="subject" required placeholder="e.g. Design & Analysis of Algorithms">
+                        </div>
+
+                        <div class="mb-3">
+                            <span class="micro-label mb-1 d-block">Department</span>
+                            <input type="text" class="form-control-custom w-100" name="department" id="department" required placeholder="e.g. CSE">
+                        </div>
+
+                        <div class="mb-3">
+                            <span class="micro-label mb-1 d-block">Semester</span>
+                            <input type="text" class="form-control-custom w-100" name="semester" id="semester" required placeholder="e.g. 5">
+                        </div>
+
+                        <div class="mb-3">
+                            <span class="micro-label mb-1 d-block">Date (YYYY-MM-DD)</span>
+                            <input type="date" class="form-control-custom w-100" name="date" id="date" required>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <span class="micro-label mb-1 d-block">Start Time (HH:MM)</span>
+                                <input type="time" class="form-control-custom w-100" name="start_time" id="start_time" required>
+                            </div>
+                            <div class="col-6">
+                                <span class="micro-label mb-1 d-block">End Time (HH:MM)</span>
+                                <input type="time" class="form-control-custom w-100" name="end_time" id="end_time" required>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <span class="micro-label mb-1 d-block">Number of Students</span>
+                            <input type="number" class="form-control-custom w-100" name="num_students" id="num_students" min="1" required placeholder="e.g. 45">
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn-pill-outline flex-grow-1" id="form-submit-btn">Save Entry</button>
+                            <button type="button" class="btn-ghost" onclick="resetForm()">Cancel</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Bootstrap 5 JS Bundle -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Centralized Script -->
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script>
+    function resetForm() {
+        document.getElementById("exams-form").reset();
+        document.getElementById("exam_id").value = "";
+        document.getElementById("form-title").textContent = "ADD EXAM ENTRY";
+        document.getElementById("form-action-label").textContent = "SCHEDULING SCHEMATIC";
+        document.getElementById("exams-form").action = "/exams";
+        document.getElementById("form-submit-btn").textContent = "Save Entry";
+    }
+
+    function openAddForm() {
+        resetForm();
+        document.getElementById("subject").focus();
+    }
+
+    function openEditForm(exam) {
+        document.getElementById("exam_id").value = exam.id;
+        document.getElementById("subject").value = exam.subject;
+        document.getElementById("department").value = exam.department;
+        document.getElementById("semester").value = exam.semester;
+        document.getElementById("date").value = exam.date;
+        document.getElementById("start_time").value = exam.start_time;
+        document.getElementById("end_time").value = exam.end_time;
+        document.getElementById("num_students").value = exam.num_students;
+
+        document.getElementById("form-title").textContent = "EDIT EXAM ENTRY";
+        document.getElementById("form-action-label").textContent = "MODIFY SCHEDULING DETAILS";
+        document.getElementById("exams-form").action = "/exams/edit/" + exam.id;
+        document.getElementById("form-submit-btn").textContent = "Update Entry";
+        document.getElementById("subject").focus();
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;900&family=JetBrains+Mono:wght@500&display=swap');
+
+/* Reset and Global Styles */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background-color: var(--surface-void-canvas);
+    color: var(--color-paper);
+    font-family: var(--font-raveo-variable);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    letter-spacing: var(--tracking-body);
+    font-weight: var(--font-weight-regular);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: var(--color-void);
+}
+::-webkit-scrollbar-thumb {
+    background: var(--color-graphite);
+    border-radius: var(--radius-md);
+}
+::-webkit-scrollbar-thumb:hover {
+    background: var(--color-steel);
+}
+
+/* Headlines */
+h1, h2, h3, h4, h5, h6 {
+    font-weight: var(--font-weight-w1000);
+    color: var(--color-paper);
+    line-height: var(--leading-heading);
+    letter-spacing: var(--tracking-heading);
+}
+
+h1 {
+    font-size: var(--text-heading);
+}
+
+h2 {
+    font-size: var(--text-subheading);
+    font-weight: var(--font-weight-medium);
+}
+
+/* Paragraphs and Links */
+p {
+    color: var(--color-steel);
+    font-size: var(--text-body-sm);
+    line-height: var(--leading-body-sm);
+}
+
+a {
+    color: var(--color-periwinkle-annotation);
+    text-decoration: none;
+    transition: color 0.15s ease-in-out;
+}
+
+a:hover {
+    color: var(--color-paper);
+}
+
+/* Layout Utilities */
+.container-custom {
+    max-width: var(--page-max-width);
+    margin: 0 auto;
+    padding: 0 var(--spacing-24);
+}
+
+.section-gap {
+    margin-bottom: var(--section-gap);
+}
+
+/* Micro-labels in Geist Mono */
+.micro-label {
+    font-family: var(--font-geist-mono);
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-steel);
+}
+
+/* Input Fields (Forms) styled as technical outlines */
+.form-control-custom {
+    background-color: var(--color-void) !important;
+    border: 1px solid var(--color-graphite) !important;
+    border-radius: var(--radius-md) !important;
+    color: var(--color-paper) !important;
+    padding: var(--spacing-10) var(--spacing-16);
+    font-size: var(--text-body-sm);
+    font-family: var(--font-geist-mono);
+    transition: border-color 0.15s ease-in-out;
+}
+
+.form-control-custom:focus {
+    outline: none !important;
+    box-shadow: none !important;
+    border-color: var(--color-periwinkle-annotation) !important;
+}
+
+.form-control-custom::placeholder {
+    color: var(--color-steel);
+}
+
+/* Alerts */
+.alert-custom {
+    background-color: var(--color-carbon);
+    border: 1px dashed var(--color-periwinkle-annotation);
+    border-radius: var(--radius-md);
+    color: var(--color-paper);
+    padding: var(--spacing-12) var(--spacing-16);
+    font-size: var(--text-body-sm);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
