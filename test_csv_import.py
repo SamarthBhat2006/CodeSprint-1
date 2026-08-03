@@ -1,3 +1,5 @@
+import os
+os.environ["DB_FILE"] = "test_database.db"
 import unittest
 from app import app, DB_FILE
 from db_init import initialize_database
@@ -21,6 +23,16 @@ class CSVImportTestCase(unittest.TestCase):
                 "username": "admin",
                 "password": "admin123"
             })
+
+    def test_sam_user_login(self):
+        """Test that the newly seeded user Sam can log in successfully."""
+        client = app.test_client()
+        res = client.post("/login", data={
+            "username": "Sam",
+            "password": "Sam123"
+        }, follow_redirects=True)
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"DASHBOARD WORKSPACE", res.data)
 
     def test_database_seeding_on_init(self):
         """Test that initialize_database(seed_csv=True) successfully seeds sample data."""
@@ -71,8 +83,8 @@ class CSVImportTestCase(unittest.TestCase):
         self.assertEqual(alloc_count, 45) # sampledatanoconflict has 45 rows
         conn.close()
 
-    def test_import_conflicting_schedule_csv_fails(self):
-        """Test importing a conflicting schedule CSV is rejected and rolled back."""
+    def test_import_conflicting_schedule_csv_succeeds(self):
+        """Test importing a conflicting schedule CSV is successfully imported and allowed."""
         # Read the file
         csv_path = os.path.join("DataSet", "sampuldataconflict.csv - Sheet1.csv")
         with open(csv_path, "rb") as f:
@@ -85,14 +97,14 @@ class CSVImportTestCase(unittest.TestCase):
         }, content_type="multipart/form-data", follow_redirects=True)
         
         self.assertEqual(res.status_code, 200)
-        self.assertIn(b"Import Error: Faculty double-booking conflict detected in CSV", res.data)
+        self.assertIn(b"Successfully imported", res.data)
 
-        # Verify no allocations were imported (rolled back)
+        # Verify all allocations were imported
         conn = sqlite3.connect(DB_FILE)
         cursor = conn.cursor()
         cursor.execute("SELECT COUNT(*) FROM Allocations;")
         alloc_count = cursor.fetchone()[0]
-        self.assertEqual(alloc_count, 0)
+        self.assertEqual(alloc_count, 45)
         conn.close()
 
     def test_import_standard_exams_csv(self):
@@ -117,6 +129,39 @@ class CSVImportTestCase(unittest.TestCase):
         cursor.execute("SELECT COUNT(*) FROM Exams WHERE subject IN ('Systems Programming', 'Embedded Systems');")
         exam_count = cursor.fetchone()[0]
         self.assertEqual(exam_count, 2)
+        conn.close()
+
+    def test_import_full_schedule_xlsx(self):
+        """Test importing a Full Schedule Excel file."""
+        import openpyxl
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        
+        # Write header
+        ws.append(["", "Exam Type", "Date", "Time Slot", "Faculty Name", "Room Number", "Status"])
+        
+        # Write rows
+        ws.append(["1", "CIE", "2026-10-10", "09:00 AM - 11:00 AM", "Dr.Sadhana Rai", "101", "Assigned"])
+        ws.append(["2", "CIE", "2026-10-10", "09:00 AM - 11:00 AM", "Dr.Sadhana Rai", "102", "Assigned"])
+        
+        file_stream = io.BytesIO()
+        wb.save(file_stream)
+        file_stream.seek(0)
+        
+        res = self.client.post("/exams/import", data={
+            "excel_file": (file_stream, "schedule.xlsx")
+        }, content_type="multipart/form-data", follow_redirects=True)
+        
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"Successfully imported", res.data)
+        self.assertIn(b"allocations from Excel schedule", res.data)
+
+        # Verify DB
+        conn = sqlite3.connect(DB_FILE)
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) FROM Allocations;")
+        alloc_count = cursor.fetchone()[0]
+        self.assertEqual(alloc_count, 2)
         conn.close()
 
 if __name__ == "__main__":

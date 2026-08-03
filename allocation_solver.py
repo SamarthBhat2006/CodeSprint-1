@@ -7,16 +7,17 @@ class CSPSolver:
     Classical AI CSP Solver implementing Backtracking Search, Forward Checking,
     and Greedy Best-First Workload Heuristics for invigilator assignment.
     """
-    def __init__(self, db_path="database.db"):
-        self.db_path = db_path
+    def __init__(self, db_path=None):
+        import os
+        self.db_path = db_path or os.environ.get("DB_FILE", "database.db")
         self.variables = []       # List of Exam records to allocate
         self.rooms = []           # List of Room records
         self.faculty = []         # List of Faculty records
         self.assignments = {}     # Key: exam_id -> Value: (room_id, faculty_id)
         
-        # State trackers for current search path (Sets for O(1) checks)
-        self.busy_faculty = set() # Set of tuples (faculty_id, date, time_slot)
-        self.busy_rooms = set()   # Set of tuples (room_id, date, time_slot)
+        # State trackers for current search path (Dicts mapping (id, date) to lists of (start, end) times)
+        self.busy_faculty = {} 
+        self.busy_rooms = {}   
 
     def load_data(self):
         """Loads available rooms, active faculty, and pending exams from SQLite."""
@@ -72,7 +73,13 @@ class CSPSolver:
                 continue
 
             # Constraint 2: Check time slot overlap
-            if (f["id"], date, slot) in self.busy_faculty:
+            fac_key = (f["id"], date)
+            fac_busy = False
+            for s, e in self.busy_faculty.get(fac_key, []):
+                if exam["start_time"] < e and exam["end_time"] > s:
+                    fac_busy = True
+                    break
+            if fac_busy:
                 continue
 
             # Constraint 3: Prevent department bias (Cannot invigilate own department exams)
@@ -90,11 +97,88 @@ class CSPSolver:
 
         return pq
 
+    def remove_conflicts(self):
+        """
+        Scans existing allocations for conflicts and removes any allocations that violate
+        hard constraints (room capacity, faculty department, availability, or timing overlaps).
+        """
+        conn = sqlite3.connect(self.db_path)
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+
+        # Query all allocations with detailed exam, room, and faculty information
+        cursor.execute("""
+            SELECT a.id AS alloc_id, a.exam_id, a.room_id, a.faculty_id,
+                   e.subject, e.department AS exam_dept, e.date, e.start_time, e.end_time, e.num_students,
+                   r.room_number, r.capacity, r.is_available AS room_available,
+                   f.name AS faculty_name, f.department AS faculty_dept, f.availability AS faculty_avail
+            FROM Allocations a
+            JOIN Exams e ON a.exam_id = e.id
+            JOIN Rooms r ON a.room_id = r.id
+            LEFT JOIN Faculty f ON a.faculty_id = f.id;
+        """)
+        allocs = [dict(row) for row in cursor.fetchall()]
+        
+        to_delete = set()
+        
+        # 1. Check individual allocation constraints (capacity, department, availability)
+        for a in allocs:
+            # Constraint 1: Room capacity
+            if a["num_students"] > a["capacity"]:
+                to_delete.add(a["alloc_id"])
+                continue
+                
+            # Constraint 2: Room not available
+            if not a["room_available"]:
+                to_delete.add(a["alloc_id"])
+                continue
+                
+            if a["faculty_id"]:
+                # Constraint 3: Faculty cannot invigilate own department exams
+                if a["faculty_dept"] == a["exam_dept"]:
+                    to_delete.add(a["alloc_id"])
+                    continue
+                    
+                # Constraint 4: Faculty availability calendar
+                if a["faculty_avail"]:
+                    available_dates = [d.strip() for d in a["faculty_avail"].split(",")]
+                    if a["date"] not in available_dates:
+                        to_delete.add(a["alloc_id"])
+                        continue
+
+        # 2. Check double booking / timing overlaps
+        for i in range(len(allocs)):
+            a1 = allocs[i]
+            for j in range(i + 1, len(allocs)):
+                a2 = allocs[j]
+                    
+                # Check if same date and overlapping times
+                if a1["date"] == a2["date"] and a1["start_time"] < a2["end_time"] and a1["end_time"] > a2["start_time"]:
+                    # Check Room overlap
+                    if a1["room_id"] == a2["room_id"]:
+                        to_delete.add(a1["alloc_id"])
+                        to_delete.add(a2["alloc_id"])
+                        
+                    # Check Faculty overlap
+                    if a1["faculty_id"] and a2["faculty_id"] and a1["faculty_id"] == a2["faculty_id"]:
+                        to_delete.add(a1["alloc_id"])
+                        to_delete.add(a2["alloc_id"])
+
+        if to_delete:
+            # Delete conflicting allocations
+            placeholders = ",".join("?" for _ in to_delete)
+            cursor.execute(f"DELETE FROM Allocations WHERE id IN ({placeholders});", list(to_delete))
+            conn.commit()
+            print(f"[INFO] Removed {len(to_delete)} conflicting allocations from the database.")
+            
+        conn.close()
+
     def solve(self):
         """
         Starts the backtracking search.
         Returns (success_count, fail_list)
         """
+        self.remove_conflicts()
         self.load_data()
         self.assignments.clear()
         self.busy_faculty.clear()
@@ -113,10 +197,16 @@ class CSPSolver:
         conn.close()
 
         for a in active_allocs:
-            slot = self.get_time_slot(a["start_time"], a["end_time"])
             if a["faculty_id"]:
-                self.busy_faculty.add((a["faculty_id"], a["date"], slot))
-            self.busy_rooms.add((a["room_id"], a["date"], slot))
+                fac_key = (a["faculty_id"], a["date"])
+                if fac_key not in self.busy_faculty:
+                    self.busy_faculty[fac_key] = []
+                self.busy_faculty[fac_key].append((a["start_time"], a["end_time"]))
+                
+            room_key = (a["room_id"], a["date"])
+            if room_key not in self.busy_rooms:
+                self.busy_rooms[room_key] = []
+            self.busy_rooms[room_key].append((a["start_time"], a["end_time"]))
 
         failed_exams = []
         success_count = 0
@@ -148,15 +238,22 @@ class CSPSolver:
         Recursive backtracking search with Forward Checking.
         """
         date = exam["date"]
-        slot = self.get_time_slot(exam["start_time"], exam["end_time"])
+        start_time = exam["start_time"]
+        end_time = exam["end_time"]
         students = exam["num_students"]
 
         # Step 1: Select Room (Value selection)
         rooms_to_try = self.get_eligible_rooms(students)
 
         for room in rooms_to_try:
-            # Check room double-booking
-            if (room["id"], date, slot) in self.busy_rooms:
+            # Check room double-booking/overlap
+            room_key = (room["id"], date)
+            room_busy = False
+            for s, e in self.busy_rooms.get(room_key, []):
+                if start_time < e and end_time > s:
+                    room_busy = True
+                    break
+            if room_busy:
                 continue
 
             # Step 2: Select Faculty (Value selection using Priority Queue)
@@ -168,14 +265,20 @@ class CSPSolver:
 
                 # Make Assignment
                 self.assignments[exam["id"]] = (room["id"], faculty_id)
-                self.busy_rooms.add((room["id"], date, slot))
-                self.busy_faculty.add((faculty_id, date, slot))
+                
+                # Track busy states
+                if room_key not in self.busy_rooms:
+                    self.busy_rooms[room_key] = []
+                self.busy_rooms[room_key].append((start_time, end_time))
+                
+                fac_key = (faculty_id, date)
+                if fac_key not in self.busy_faculty:
+                    self.busy_faculty[fac_key] = []
+                self.busy_faculty[fac_key].append((start_time, end_time))
                 
                 # Increment local counter (Simulating database triggers locally during search)
                 faculty_info["assigned_duties"] += 1
 
-                # In a pure CSP, we would recursively call backtrack on the next variable here.
-                # Since we check and schedule sequential exams chronologically:
                 return True # Found a local consistent assignment for this variable
 
             # No faculty worked out for this room, try the next room

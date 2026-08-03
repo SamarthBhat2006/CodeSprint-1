@@ -1,3 +1,5 @@
+import os
+os.environ["DB_FILE"] = "test_database.db"
 import unittest
 from app import app, DB_FILE
 from db_init import initialize_database

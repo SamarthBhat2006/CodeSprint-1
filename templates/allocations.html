@@ -20,7 +20,7 @@
     <aside class="sidebar">
         <div class="sidebar-title">
             <div class="monogram-logo">
-                <span>[I]</span> INDEX ALLOC
+                <span>[N]</span> NEXUS ALLOC
             </div>
         </div>
 
@@ -155,8 +155,17 @@
                 </thead>
                 <tbody>
                     {% for a in allocations_list %}
-                    <tr>
-                        <td class="fw-bold text-white">{{ a.subject }}</td>
+                    <tr {% if a.conflicts %}style="background-color: rgba(239, 68, 68, 0.08); border-left: 3px solid #ef4444;"{% endif %}>
+                        <td class="fw-bold text-white">
+                            {{ a.subject }}
+                            {% if a.conflicts %}
+                            <div class="text-danger mt-1" style="font-size: 10px; font-family: var(--font-geist-mono); font-weight: normal; line-height: 1.4;">
+                                {% for c in a.conflicts %}
+                                ⚠️ {{ c }}<br>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </td>
                         <td>{{ a.exam_dept }}</td>
                         <td>{{ a.date }}</td>
                         <td>{{ a.start_time }} - {{ a.end_time }}</td>

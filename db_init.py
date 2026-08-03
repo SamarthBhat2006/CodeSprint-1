@@ -2,7 +2,7 @@ import sqlite3
 import os
 
 # Define the database file name
-DB_FILE = "database.db"
+DB_FILE = os.environ.get("DB_FILE", "database.db")
 
 def initialize_database(seed_csv=False):
     """
@@ -191,9 +191,13 @@ def initialize_database(seed_csv=False):
     if cursor.fetchone()[0] == 0:
         cursor.execute("""
         INSERT INTO Users (username, password, role, name)
-        VALUES ('admin', 'admin123', 'admin', 'System Administrator');
+        VALUES ('admin', 'admin123', 'admin', 'Sam');
         """)
-        print("[INFO] Seeded default admin user ('admin' / 'admin123')")
+        cursor.execute("""
+        INSERT INTO Users (username, password, role, name)
+        VALUES ('Sam', 'Sam123', 'admin', 'Sam');
+        """)
+        print("[INFO] Seeded default admin user ('admin' / 'admin123') and user ('Sam' / 'Sam123')")
 
     # --- Seed DataSet CSV ---
     if seed_csv:
@@ -285,18 +289,10 @@ def initialize_database(seed_csv=False):
                     # 3. Exam
                     start_time, end_time = parse_time_slot(time_slot)
                     cursor.execute("""
-                        SELECT id FROM Exams 
-                        WHERE subject = ? AND date = ? AND start_time = ? AND end_time = ?;
+                        INSERT INTO Exams (subject, department, semester, date, start_time, end_time, num_students)
+                        VALUES (?, 'CSE', '3', ?, ?, ?, 30);
                     """, (exam_type, date_str, start_time, end_time))
-                    exam_row = cursor.fetchone()
-                    if exam_row:
-                        exam_id = exam_row[0]
-                    else:
-                        cursor.execute("""
-                            INSERT INTO Exams (subject, department, semester, date, start_time, end_time, num_students)
-                            VALUES (?, 'CSE', '3', ?, ?, ?, 30);
-                        """, (exam_type, date_str, start_time, end_time))
-                        exam_id = cursor.lastrowid
+                    exam_id = cursor.lastrowid
 
                     # 4. Allocation
                     cursor.execute("""
@@ -312,7 +308,69 @@ def initialize_database(seed_csv=False):
     # Commit changes and close connection
     conn.commit()
     conn.close()
+
+    # Run one-to-one exam migration
+    migrate_exams_to_one_to_one(DB_FILE)
+
     print("[SUCCESS] Database initialized successfully with all tables and triggers.")
 
+def migrate_exams_to_one_to_one(db_path=None):
+    """
+    Finds any exam records that are shared by multiple allocations, 
+    and splits them into distinct exam records to enforce a 1-to-1 relationship.
+    """
+    if db_path is None:
+        db_path = DB_FILE
+    if not os.path.exists(db_path):
+        return
+
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+
+    # Query all allocations grouped by exam_id to find duplicates
+    cursor.execute("""
+        SELECT exam_id, COUNT(*) as c 
+        FROM Allocations 
+        GROUP BY exam_id 
+        HAVING c > 1;
+    """)
+    shared_exams = cursor.fetchall()
+
+    for row in shared_exams:
+        exam_id = row["exam_id"]
+        
+        # Get all allocations pointing to this exam
+        cursor.execute("SELECT id FROM Allocations WHERE exam_id = ? ORDER BY id ASC;", (exam_id,))
+        alloc_ids = [r["id"] for r in cursor.fetchall()]
+        
+        # Get the original exam details
+        cursor.execute("SELECT * FROM Exams WHERE id = ?;", (exam_id,))
+        exam_row = cursor.fetchone()
+        if not exam_row:
+            continue
+        exam = dict(exam_row)
+        
+        # Keep the first allocation pointing to the original exam.
+        # For the remaining allocations, duplicate the exam and re-point them.
+        for alloc_id in alloc_ids[1:]:
+            cursor.execute("""
+                INSERT INTO Exams (subject, department, semester, date, start_time, end_time, num_students)
+                VALUES (?, ?, ?, ?, ?, ?, ?);
+            """, (
+                exam["subject"], exam["department"], exam["semester"],
+                exam["date"], exam["start_time"], exam["end_time"], exam["num_students"]
+            ))
+            new_exam_id = cursor.lastrowid
+            
+            cursor.execute("""
+                UPDATE Allocations 
+                SET exam_id = ? 
+                WHERE id = ?;
+            """, (new_exam_id, alloc_id))
+            
+    conn.commit()
+    conn.close()
+
 if __name__ == "__main__":
-    initialize_database(seed_csv=True)
+    initialize_database(seed_csv=False)

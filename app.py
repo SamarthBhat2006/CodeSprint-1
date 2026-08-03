@@ -16,7 +16,8 @@ app = Flask(__name__)
 # Secret key for signing session cookies. In a real app, this should be kept secret.
 app.secret_key = "exam_allocation_secret_key_123"
 
-DB_FILE = "database.db"
+import os
+DB_FILE = os.environ.get("DB_FILE", "database.db")
 
 def get_db_connection():
     """
@@ -132,6 +133,43 @@ def dashboard():
     Renders the central system Dashboard.
     """
     return render_template("dashboard.html")
+
+@app.route("/dashboard/reset", methods=["POST"])
+@login_required
+@role_required(["admin", "coordinator"])
+def dashboard_reset():
+    """
+    Clears all dataset records (Allocations, Exams, Rooms, Faculty, Audit_Log) and resets sqlite_sequence.
+    """
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("PRAGMA foreign_keys = OFF;")
+        cursor.execute("DELETE FROM Allocations;")
+        cursor.execute("DELETE FROM Exams;")
+        cursor.execute("DELETE FROM Rooms;")
+        cursor.execute("DELETE FROM Faculty;")
+        cursor.execute("DELETE FROM Audit_Log;")
+        cursor.execute("""
+            DELETE FROM sqlite_sequence 
+            WHERE name IN ('Allocations', 'Exams', 'Rooms', 'Faculty', 'Audit_Log');
+        """)
+        cursor.execute("PRAGMA foreign_keys = ON;")
+        
+        # Log this database reset action explicitly as the first audit log entry
+        cursor.execute("""
+            INSERT INTO Audit_Log (action, details, user_id)
+            VALUES (?, ?, ?);
+        """, ("DATABASE_RESET", "Reset and cleared all dataset tables.", session.get("user_id")))
+        
+        conn.commit()
+        flash("System reset complete. All dataset tables have been cleared.", "success")
+    except Exception as e:
+        conn.rollback()
+        flash(f"Error resetting database: {e}", "danger")
+    finally:
+        conn.close()
+    return redirect(url_for("dashboard"))
 
 @app.route("/api/stats")
 @login_required
@@ -489,28 +527,13 @@ def exams_import():
                     room_val = row["room_number"]
                     line_idx = row["line"]
 
-                    # Check double booking
+                    # Populate slot tracking without blocking on conflicts
                     if fac_val:
                         key = (fac_val, date_val, slot_val)
-                        if key in faculty_slots:
-                            prev_line = faculty_slots[key]["line"]
-                            prev_room = faculty_slots[key]["room"]
-                            raise ValueError(
-                                f"Faculty double-booking conflict detected in CSV: "
-                                f"'{fac_val}' is assigned to both Room {room_val} and Room {prev_room} "
-                                f"at {date_val} {slot_val} (Row {line_idx} and Row {prev_line})."
-                            )
                         faculty_slots[key] = {"line": line_idx, "room": room_val}
 
                     if room_val:
                         key = (room_val, date_val, slot_val)
-                        if key in room_slots:
-                            prev_line = room_slots[key]["line"]
-                            raise ValueError(
-                                f"Room double-booking conflict detected in CSV: "
-                                f"Room {room_val} is assigned to multiple exams/faculty "
-                                f"at {date_val} {slot_val} (Row {line_idx} and Row {prev_line})."
-                            )
                         room_slots[key] = {"line": line_idx}
 
                 # If no conflicts, clear scheduling tables first
@@ -573,18 +596,10 @@ def exams_import():
                     # Exam
                     start_time, end_time = parse_time_slot(time_slot)
                     cursor.execute("""
-                        SELECT id FROM Exams 
-                        WHERE subject = ? AND date = ? AND start_time = ? AND end_time = ?;
+                        INSERT INTO Exams (subject, department, semester, date, start_time, end_time, num_students)
+                        VALUES (?, 'CSE', '3', ?, ?, ?, 30);
                     """, (exam_type, date_str, start_time, end_time))
-                    exam_row = cursor.fetchone()
-                    if exam_row:
-                        exam_id = exam_row["id"]
-                    else:
-                        cursor.execute("""
-                            INSERT INTO Exams (subject, department, semester, date, start_time, end_time, num_students)
-                            VALUES (?, 'CSE', '3', ?, ?, ?, 30);
-                        """, (exam_type, date_str, start_time, end_time))
-                        exam_id = cursor.lastrowid
+                    exam_id = cursor.lastrowid
 
                     # Allocation
                     cursor.execute("""
@@ -632,49 +647,177 @@ def exams_import():
             wb = openpyxl.load_workbook(file, read_only=True)
             sheet = wb.active
             
-            imported_count = 0
-            for row_idx, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
-                if not any(row):
-                    continue
-                
-                if len(row) < 7:
-                    raise ValueError(f"Row {row_idx} does not have the required 7 columns.")
+            # Read first row as header to determine file format
+            header_row = next(sheet.iter_rows(max_row=1, values_only=True), None)
+            if not header_row:
+                raise ValueError("The uploaded Excel file is empty.")
+            
+            header_str = "".join(str(cell) for cell in header_row if cell is not None).lower()
+            
+            # Helper to parse time slot
+            def parse_time_slot(time_slot):
+                try:
+                    parts = time_slot.split("-")
+                    if len(parts) == 2:
+                        start_str = parts[0].strip()
+                        end_str = parts[1].strip()
+                        
+                        def to_24h(t_str):
+                            for fmt in ("%I:%M %p", "%I:%M%p", "%H:%M"):
+                                try:
+                                    return datetime.datetime.strptime(t_str, fmt).strftime("%H:%M")
+                                except ValueError:
+                                    continue
+                            return t_str
+                        
+                        return to_24h(start_str), to_24h(end_str)
+                except Exception:
+                    pass
+                return "09:00", "11:00"
+
+            if "exam type" in header_str or "time slot" in header_str or "faculty name" in header_str:
+                # Format: Full schedule/allocation XLSX
+                parsed_rows = []
+                for row_idx, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
+                    if not any(row):
+                        continue
+                    if len(row) < 7:
+                        raise ValueError(f"Row {row_idx} does not have the required 7 columns.")
                     
-                subject, dept, sem, date_val, start_t, end_t, num_students = row[:7]
+                    parsed_rows.append({
+                        "line": row_idx,
+                        "exam_type": str(row[1]).strip() if row[1] is not None else "",
+                        "date": str(row[2]).strip() if row[2] is not None else "",
+                        "time_slot": str(row[3]).strip() if row[3] is not None else "",
+                        "faculty_name": str(row[4]).strip() if row[4] is not None else "",
+                        "room_number": str(row[5]).strip() if row[5] is not None else "",
+                        "status": str(row[6]).strip() if row[6] is not None else ""
+                    })
 
-                if not subject or not dept or not sem or not date_val or not start_t or not end_t or num_students is None:
-                    raise ValueError(f"Row {row_idx} contains empty cells in required fields.")
+                # Clear existing data
+                cursor.execute("DELETE FROM Allocations;")
+                cursor.execute("DELETE FROM Exams;")
+                cursor.execute("DELETE FROM Rooms;")
+                cursor.execute("DELETE FROM Faculty;")
+                cursor.execute("DELETE FROM sqlite_sequence WHERE name IN ('Allocations', 'Exams', 'Rooms', 'Faculty');")
 
-                # Normalize Date
-                if isinstance(date_val, (datetime.date, datetime.datetime)):
-                    date_str = date_val.strftime("%Y-%m-%d")
-                else:
-                    date_str = str(date_val).strip()
+                imported_count = 0
+                for row in parsed_rows:
+                    exam_type = row["exam_type"]
+                    date_str = row["date"]
+                    time_slot = row["time_slot"]
+                    faculty_name = row["faculty_name"]
+                    room_number = row["room_number"]
 
-                # Normalize Start Time
-                if isinstance(start_t, datetime.time):
-                    start_str = start_t.strftime("%H:%M")
-                elif isinstance(start_t, datetime.datetime):
-                    start_str = start_t.time().strftime("%H:%M")
-                else:
-                    start_str = str(start_t).strip()
+                    if not faculty_name or not room_number:
+                        continue
 
-                # Normalize End Time
-                if isinstance(end_t, datetime.time):
-                    end_str = end_t.strftime("%H:%M")
-                elif isinstance(end_t, datetime.datetime):
-                    end_str = end_t.time().strftime("%H:%M")
-                else:
-                    end_str = str(end_t).strip()
+                    # Room
+                    cursor.execute("SELECT id FROM Rooms WHERE room_number = ?;", (room_number,))
+                    room_row = cursor.fetchone()
+                    if room_row:
+                        room_id = room_row["id"]
+                    else:
+                        floor = 1
+                        match = re.search(r'\d', room_number)
+                        if match:
+                            floor = int(match.group(0))
+                        cursor.execute("""
+                            INSERT INTO Rooms (room_number, capacity, building, floor, is_available)
+                            VALUES (?, 30, 'Main Block', ?, 1);
+                        """, (room_number, floor))
+                        room_id = cursor.lastrowid
 
-                cursor.execute(
-                    "INSERT INTO Exams (subject, department, semester, date, start_time, end_time, num_students) VALUES (?, ?, ?, ?, ?, ?, ?);",
-                    (str(subject).strip(), str(dept).strip(), str(sem).strip(), date_str, start_str, end_str, int(num_students))
-                )
-                imported_count += 1
+                    # Faculty
+                    cursor.execute("SELECT id FROM Faculty WHERE name = ?;", (faculty_name,))
+                    fac_row = cursor.fetchone()
+                    if fac_row:
+                        faculty_id = fac_row["id"]
+                    else:
+                        email_prefix = re.sub(r'[^a-zA-Z0-9]', '', faculty_name.lower())
+                        email = f"{email_prefix}@univ.edu"
+                        idx_email = 1
+                        while True:
+                            cursor.execute("SELECT id FROM Faculty WHERE email = ?;", (email,))
+                            if cursor.fetchone():
+                                email = f"{email_prefix}{idx_email}@univ.edu"
+                                idx_email += 1
+                            else:
+                                break
+                        cursor.execute("""
+                            INSERT INTO Faculty (name, department, email, max_duties, availability, assigned_duties)
+                            VALUES (?, 'General', ?, 10, NULL, 0);
+                        """, (faculty_name, email))
+                        faculty_id = cursor.lastrowid
 
-            conn.commit()
-            flash(f"Successfully imported {imported_count} exam schedules from Excel sheet.", "success")
+                    # Exam
+                    start_time, end_time = parse_time_slot(time_slot)
+                    cursor.execute("""
+                        INSERT INTO Exams (subject, department, semester, date, start_time, end_time, num_students)
+                        VALUES (?, 'CSE', '3', ?, ?, ?, 30);
+                    """, (exam_type, date_str, start_time, end_time))
+                    exam_id = cursor.lastrowid
+
+                    # Allocation
+                    cursor.execute("""
+                        SELECT id FROM Allocations WHERE exam_id = ? AND room_id = ?;
+                    """, (exam_id, room_id))
+                    if not cursor.fetchone():
+                        cursor.execute("""
+                            INSERT INTO Allocations (exam_id, room_id, faculty_id)
+                            VALUES (?, ?, ?);
+                        """, (exam_id, room_id, faculty_id))
+                        imported_count += 1
+
+                conn.commit()
+                flash(f"Successfully imported {imported_count} allocations from Excel schedule.", "success")
+
+            elif "subject" in header_str or "department" in header_str or "semester" in header_str:
+                # Format: Standard Exams XLSX
+                imported_count = 0
+                for row_idx, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
+                    if not any(row):
+                        continue
+                    if len(row) < 7:
+                        raise ValueError(f"Row {row_idx} does not have the required 7 columns.")
+                    
+                    subject, dept, sem, date_val, start_t, end_t, num_students = row[:7]
+
+                    if not subject or not dept or not sem or not date_val or not start_t or not end_t or num_students is None:
+                        raise ValueError(f"Row {row_idx} contains empty cells in required fields.")
+
+                    # Normalize Date
+                    if isinstance(date_val, (datetime.date, datetime.datetime)):
+                        date_str = date_val.strftime("%Y-%m-%d")
+                    else:
+                        date_str = str(date_val).strip()
+
+                    # Normalize Start Time
+                    if isinstance(start_t, datetime.time):
+                        start_str = start_t.strftime("%H:%M")
+                    elif isinstance(start_t, datetime.datetime):
+                        start_str = start_t.time().strftime("%H:%M")
+                    else:
+                        start_str = str(start_t).strip()
+
+                    # Normalize End Time
+                    if isinstance(end_t, datetime.time):
+                        end_str = end_t.strftime("%H:%M")
+                    elif isinstance(end_t, datetime.datetime):
+                        end_str = end_t.time().strftime("%H:%M")
+                    else:
+                        end_str = str(end_t).strip()
+
+                    cursor.execute(
+                        "INSERT INTO Exams (subject, department, semester, date, start_time, end_time, num_students) VALUES (?, ?, ?, ?, ?, ?, ?);",
+                        (str(subject).strip(), str(dept).strip(), str(sem).strip(), date_str, start_str, end_str, int(num_students))
+                    )
+                    imported_count += 1
+
+                conn.commit()
+                flash(f"Successfully imported {imported_count} exam schedules from Excel sheet.", "success")
+            else:
+                raise ValueError("Unrecognized Excel header format. Please use the expected template format.")
             
     except Exception as e:
         conn.rollback()
@@ -696,9 +839,9 @@ def allocations_list():
     # Query current allocations joined with other details
     cursor.execute("""
         SELECT a.id, a.exam_id, a.room_id, a.faculty_id,
-               e.subject, e.department AS exam_dept, e.date, e.start_time, e.end_time,
-               r.room_number, r.capacity,
-               f.name AS faculty_name, f.department AS faculty_dept
+               e.subject, e.department AS exam_dept, e.date, e.start_time, e.end_time, e.num_students,
+               r.room_number, r.capacity, r.is_available AS room_available,
+               f.name AS faculty_name, f.department AS faculty_dept, f.availability AS faculty_avail
         FROM Allocations a
         JOIN Exams e ON a.exam_id = e.id
         JOIN Rooms r ON a.room_id = r.id
@@ -706,6 +849,48 @@ def allocations_list():
         ORDER BY e.date ASC, e.start_time ASC;
     """)
     allocations_list = [dict(row) for row in cursor.fetchall()]
+
+    # Calculate conflicts dynamically
+    for a in allocations_list:
+        a["conflicts"] = []
+
+    # 1. Individual constraints
+    for a in allocations_list:
+        if a["num_students"] is not None and a["capacity"] is not None and a["num_students"] > a["capacity"]:
+            a["conflicts"].append(f"Room capacity ({a['capacity']}) exceeded by student count ({a['num_students']})")
+        if a["room_available"] == 0:
+            a["conflicts"].append("Selected classroom is not available")
+        if a["faculty_id"]:
+            if a["faculty_dept"] == a["exam_dept"]:
+                a["conflicts"].append(f"Department bias (Faculty from {a['faculty_dept']} department)")
+            if a["faculty_avail"]:
+                avail_dates = [d.strip() for d in a["faculty_avail"].split(",")]
+                if a["date"] not in avail_dates:
+                    a["conflicts"].append(f"Faculty not available on {a['date']}")
+
+    # 2. Timing/overlap conflicts
+    for i in range(len(allocations_list)):
+        a1 = allocations_list[i]
+        for j in range(i + 1, len(allocations_list)):
+            a2 = allocations_list[j]
+            # Check if same date and overlapping times
+            if a1["date"] == a2["date"] and a1["start_time"] < a2["end_time"] and a1["end_time"] > a2["start_time"]:
+                # Room double booking
+                if a1["room_id"] == a2["room_id"]:
+                    msg1 = f"Room double booking with '{a2['subject']}'"
+                    if msg1 not in a1["conflicts"]:
+                        a1["conflicts"].append(msg1)
+                    msg2 = f"Room double booking with '{a1['subject']}'"
+                    if msg2 not in a2["conflicts"]:
+                        a2["conflicts"].append(msg2)
+                # Faculty double booking
+                if a1["faculty_id"] and a2["faculty_id"] and a1["faculty_id"] == a2["faculty_id"]:
+                    msg1 = f"Invigilator double booking with '{a2['subject']}'"
+                    if msg1 not in a1["conflicts"]:
+                        a1["conflicts"].append(msg1)
+                    msg2 = f"Invigilator double booking with '{a1['subject']}'"
+                    if msg2 not in a2["conflicts"]:
+                        a2["conflicts"].append(msg2)
 
     # Fetch rooms and faculty list for pre-populating override modal dropdowns
     cursor.execute("SELECT * FROM Rooms WHERE is_available = 1 ORDER BY room_number ASC;")
@@ -729,6 +914,9 @@ def allocations_list():
 @login_required
 @role_required(["admin", "coordinator"])
 def allocations_solve():
+    from db_init import migrate_exams_to_one_to_one
+    migrate_exams_to_one_to_one()
+
     from allocation_solver import CSPSolver
     
     solver = CSPSolver()
@@ -797,6 +985,9 @@ def allocations_override():
         start_t = exam_row["start_time"]
         end_t = exam_row["end_time"]
         
+        has_warnings = False
+        warning_msg = []
+
         # 2. Check room double-booking in overlapping slots
         cursor.execute("""
             SELECT e.subject FROM Allocations a
@@ -806,7 +997,8 @@ def allocations_override():
         """, (payload["room_id"], payload["alloc_id"], exam_date, end_t, start_t))
         overlapping_room = cursor.fetchone()
         if overlapping_room:
-            raise ValueError(f"Room conflict: Selected classroom is already allocated to exam '{overlapping_room['subject']}' in this time slot.")
+            has_warnings = True
+            warning_msg.append(f"Selected classroom is already allocated to exam '{overlapping_room['subject']}' in this time slot")
 
         # 3. Check faculty double-booking in overlapping slots
         if payload["faculty_id"]:
@@ -818,9 +1010,10 @@ def allocations_override():
             """, (payload["faculty_id"], payload["alloc_id"], exam_date, end_t, start_t))
             overlapping_faculty = cursor.fetchone()
             if overlapping_faculty:
-                raise ValueError(f"Faculty conflict: Selected instructor is already assigned to exam '{overlapping_faculty['subject']}' in this time slot.")
+                has_warnings = True
+                warning_msg.append(f"Selected instructor is already assigned to exam '{overlapping_faculty['subject']}' in this time slot")
 
-        # Apply change.
+        # Apply change anyway
         # Triggers check workloads and assigned counters automatically.
         cursor.execute(
             "UPDATE Allocations SET room_id = ?, faculty_id = ? WHERE id = ?;",
@@ -838,7 +1031,10 @@ def allocations_override():
         ))
         
         conn.commit()
-        flash("Manual override successfully validated and saved to duty roster.", "success")
+        if has_warnings:
+            flash(f"Manual override saved with warning: {'. '.join(warning_msg)}.", "warning")
+        else:
+            flash("Manual override successfully validated and saved to duty roster.", "success")
     except sqlite3.IntegrityError as ie:
         # Catch maximum duties trigger violations
         flash(f"Constraint Violation: {ie}", "danger")
@@ -1285,8 +1481,10 @@ def audit_log_list():
 
 if __name__ == "__main__":
     import os
+    from db_init import initialize_database, migrate_exams_to_one_to_one
     if not os.path.exists(DB_FILE):
-        from db_init import initialize_database
-        initialize_database(seed_csv=True)
+        initialize_database(seed_csv=False)
+    else:
+        migrate_exams_to_one_to_one(DB_FILE)
     app.run(debug=True)
 

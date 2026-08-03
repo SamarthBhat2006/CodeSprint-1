@@ -1,6 +1,7 @@
+import os
+os.environ["DB_FILE"] = "test_database.db"
 import unittest
 import sqlite3
-import os
 from db_init import initialize_database, DB_FILE
 from app import app
 
@@ -88,7 +89,7 @@ class ManualOverrideTestCase(unittest.TestCase):
         self.assertIn("CS Dept", log[1])
 
     def test_conflict_prevention_on_override(self):
-        """Test that overlapping times slots block double booking on manual override."""
+        """Test that overlapping times slots allow override but return a warning flash."""
         # Try to assign Grace Hopper to BOTH exams at the same time:
         # Both exam 1 and exam 2 run at '2026-08-05 09:00-12:00'.
         # Hopper is already assigned to exam 1. Try override exam 2 to assign Hopper.
@@ -100,11 +101,12 @@ class ManualOverrideTestCase(unittest.TestCase):
         }, follow_redirects=True)
 
         self.assertEqual(res.status_code, 200)
-        self.assertIn(b"Faculty conflict: Selected instructor is already assigned", res.data)
+        self.assertIn(b"Manual override saved with warning", res.data)
+        self.assertIn(b"Selected instructor is already assigned", res.data)
 
-        # Assure that database was NOT updated
+        # Assure that database WAS updated despite the conflict
         self.cursor.execute("SELECT faculty_id FROM Allocations WHERE id = ?;", (self.alloc_id_2,))
-        self.assertIsNone(self.cursor.fetchone()[0])
+        self.assertEqual(self.cursor.fetchone()[0], self.fac_id_2)
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,7 @@
+import os
+os.environ["DB_FILE"] = "test_database.db"
 import unittest
 import sqlite3
-import os
 import io
 import openpyxl
 from db_init import initialize_database, DB_FILE

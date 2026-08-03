@@ -1,14 +1,14 @@
 /* Dashed Section Container */
 .dashed-container {
     border: 1px dashed var(--color-carbon);
-    padding: var(--spacing-44) var(--spacing-24);
+    padding: var(--spacing-44) var(--spacing-16);
     background-color: var(--color-void);
     position: relative;
 }
 
 .dashed-container-carbon {
     border: 1px dashed var(--color-void);
-    padding: var(--spacing-44) var(--spacing-24);
+    padding: var(--spacing-44) var(--spacing-16);
     background-color: var(--color-carbon);
     position: relative;
 }
@@ -108,15 +108,17 @@
     letter-spacing: 0.05em;
     color: var(--color-steel);
     border-bottom: 1px dashed var(--color-graphite);
-    padding: var(--spacing-12) var(--spacing-16);
+    padding: var(--spacing-12) var(--spacing-8);
     text-align: left;
 }
 
 .table-wireframe td {
     font-size: var(--text-body-sm);
-    padding: var(--spacing-12) var(--spacing-16);
+    padding: var(--spacing-12) var(--spacing-8);
     border-bottom: 1px solid var(--color-carbon);
     color: var(--color-ash);
+    word-break: break-all;
+    white-space: normal !important;
 }
 
 .table-wireframe tr:hover td {
@@ -155,4 +157,24 @@
     border-radius: var(--radius-md);
     font-family: var(--font-geist-mono);
     font-size: 12px;
+}
+
+/* Danger Outlined Pill Button for Dangerous/Reset Actions */
+.btn-pill-danger {
+    background: transparent !important;
+    border: 1px solid var(--color-steel) !important;
+    color: var(--color-steel) !important;
+    border-radius: var(--radius-buttons) !important;
+    padding: var(--spacing-8) var(--spacing-18) !important;
+    font-size: var(--text-body-sm);
+    font-weight: var(--font-weight-medium);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    transition: all 0.15s ease-in-out !important;
+}
+
+.btn-pill-danger:hover {
+    border-color: #ef4444 !important;
+    background-color: #ef4444 !important;
+    color: var(--color-paper) !important;
 }

@@ -1,5 +1,6 @@
-import sqlite3
 import os
+os.environ["DB_FILE"] = "test_database.db"
+import sqlite3
 import sys
 from db_init import initialize_database, DB_FILE
 

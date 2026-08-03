@@ -20,7 +20,7 @@
     <aside class="sidebar">
         <div class="sidebar-title">
             <div class="monogram-logo">
-                <span>[I]</span> INDEX ALLOC
+                <span>[N]</span> NEXUS ALLOC
             </div>
         </div>
 
@@ -77,7 +77,7 @@
                 <h1 class="mt-1 text-uppercase">DASHBOARD WORKSPACE</h1>
             </div>
             <div class="eyebrow-chip">
-                <span>INDEX 2.0 early preview</span>
+                <span>NEXUS 2.0 early preview</span>
             </div>
         </header>
 
@@ -129,13 +129,18 @@
                         The solver matches exams to rooms with minimal capacity wastage, checks availability matrices, and balances invigilator workloads.
                     </p>
                     
-                    <div class="d-flex flex-wrap gap-3">
+                    <div class="d-flex flex-wrap gap-3 align-items-center">
                         <button class="btn-pill-outline" onclick="location.href='/allocations'">
                             Run Auto-Allocation
                         </button>
                         <button class="btn-ghost" onclick="location.href='/audit-log'">
                             Review Audit logs
                         </button>
+                        <form action="/dashboard/reset" method="POST" onsubmit="return confirm('WARNING: Are you sure you want to reset and clear all rooms, faculty, exams, allocations, and audit logs? This action cannot be undone.');" style="display: inline-block;">
+                            <button type="submit" class="btn btn-pill-danger">
+                                Reset Dataset
+                            </button>
+                        </form>
                     </div>
                 </div>
             </div>

@@ -1,3 +1,5 @@
+import os
+os.environ["DB_FILE"] = "test_database.db"
 import unittest
 from app import app, DB_FILE
 from db_init import initialize_database
@@ -160,6 +162,37 @@ class FlaskCrudTestCase(unittest.TestCase):
         res_delete = self.client.get(f"/exams/delete/{exam_id}", follow_redirects=True)
         self.assertEqual(res_delete.status_code, 200)
         self.assertNotIn(b"Data Structures (Modified)", res_delete.data)
+
+    def test_dashboard_reset(self):
+        """Test that the dashboard reset route clears all allocations, exams, faculty, rooms, and audit logs."""
+        # 1. Populate some data first
+        conn = sqlite3.connect(DB_FILE)
+        cursor = conn.cursor()
+        cursor.execute("INSERT INTO Faculty (name, department, email) VALUES ('Temp Fac', 'CSE', 'temp@univ.edu');")
+        cursor.execute("INSERT INTO Rooms (room_number, capacity, building, floor) VALUES ('LH-TEST', 30, 'B1', 1);")
+        conn.commit()
+        
+        # Verify it exists
+        cursor.execute("SELECT COUNT(*) FROM Faculty;")
+        self.assertGreater(cursor.fetchone()[0], 0)
+        conn.close()
+        
+        # 2. Trigger reset via post
+        res = self.client.post("/dashboard/reset", follow_redirects=True)
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"System reset complete", res.data)
+        
+        # 3. Verify database tables are completely empty (except for Users which is preserved)
+        conn = sqlite3.connect(DB_FILE)
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) FROM Faculty;")
+        self.assertEqual(cursor.fetchone()[0], 0)
+        cursor.execute("SELECT COUNT(*) FROM Rooms;")
+        self.assertEqual(cursor.fetchone()[0], 0)
+        # Note: A single Audit Log entry for the reset action will be present
+        cursor.execute("SELECT COUNT(*) FROM Audit_Log;")
+        self.assertEqual(cursor.fetchone()[0], 1)
+        conn.close()
 
 if __name__ == "__main__":
     unittest.main()
