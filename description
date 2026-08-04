@@ -1,31 +1,77 @@
-1. Project Description & Purpose
-This system is an automated, web-based tool designed to solve the complex task of scheduling examinations and allocating invigilators (faculty duties) across classrooms without scheduling conflicts. It replaces error-prone spreadsheet processes with an intelligent constraint-solving algorithm.
 
-2. The Tech Stack
-Frontend: HTML5 (semantic layout), Vanilla CSS (custom properties, glassmorphic dark/light themes), and JavaScript (dynamic theme state management).
-Backend: Python with Flask (routing, session auth, PDF/Excel generation).
-Database: SQLite (file-based relational engine, 3NF schema, custom logic triggers).
-AI Core: Classical Artificial Intelligence Constraint Satisfaction Problem (CSP) Solver.
-  
-3. Core Concepts & Architecture
-Constraint Satisfaction Problem (CSP): The assignment engine uses Backtracking Search, Forward Checking, and Greedy Workload Heuristics to resolve constraints:
-Hard Constraints: Room capacity limits, room availability, department bias prevention (faculty cannot invigilate their own department exams), availability calendars, and double-booking overlaps.
-Heuristics: Workload balance (greedy selection of least-busy faculty) and best-fit capacity matching (minimizing empty desks).
-Data Structures & Auditing: FIFO Queue queues manual overrides, and a dedicated database logging system tracks every change for administrative accountability.
-  
-4. Database Triggers (Automated Integrity)
-Six SQLite triggers run automatically inside the database to enforce business rules without relying on application code:
+1. Project Description
 
-increase_assigned_duties (After Insert): Automatically increments a faculty member's count when a duty is assigned.
-decrease_assigned_duties (After Delete): Decrements the count when a duty is removed.
-adjust_assigned_duties_on_update (After Update): Rebalances counts when swapping faculty on an exam.
-log_allocation_update (After Update): Automatically writes audit trail rows to Audit_Log on schedule updates.
-check_max_duties_before_insert (Before Insert): Blocks allocation inserts if faculty exceeds their maximum allowed duties.
-check_max_duties_before_update (Before Update): Blocks faculty updates if the replacement faculty exceeds their maximum allowed duties.
+The Problem
+Organizing internal assessments (like the CIE exams) for a college with hundreds of students, dozens of courses, multiple exam slots, and different rooms is a major logistical challenge. If done manually on spreadsheets, coordinators face several risks:
+1. Double-booking classrooms (scheduling two exams in Room 101 at the same time).
+2. Assigning the same lecturer (e.g., Dr. Sadhana Rai) to invigilate in two different rooms simultaneously.
+3. Exceeding classroom seating limits (sending 60 students to Room 105 which only fits 30).
+4. Department Bias (assigning a computer science professor to invigilate a computer science exam).
+5. Unbalanced workloads (some faculty getting 8 duties while others get none).
 
-  
-5. Primary Use Cases
-Data Import: Batch-upload exam and faculty spreadsheets via CSV.
-Auto-Scheduling: Execute the AI solver to generate a complete, balanced allocation plan.
-Manual Override & Auditing: Allow coordinators to override rules (e.g. force-assign a busy instructor) which records the exact override reason and bypassed conflict details.
-Compliance Reporting: Export visual, print-ready PDF reports and multi-sheet Excel workbooks including workloads, room utilization metrics, and audit summary logs.
+The Solution
+This system acts as an "Intelligent scheduling assistant". The coordinator uploads a CSV file containing the exam structure, and the built-in Artificial Intelligence engine evaluates combinations, enforces all constraints, and generates a balanced, conflict-free schedule in seconds. If unexpected changes occur, administrators can apply manual overrides, which are automatically checked and logged.
+
+
+2. Core Concepts
+
+A. Constraint Satisfaction Problem (CSP)
+What it is: In AI, a CSP is a mathematical way of solving problems where you have 'variables' (decisions to make, e.g., "Which room and invigilator go to the CIE exam?"), domains (all possible choices, e.g., *"Room 101, Room 102, Dr. Gurusiddayya Hiremath"*), and **constraints** (rules that must not be broken).
+How it applies here: The AI views the entire exam sheet as a giant puzzle grid. It only commits allocations that satisfy all constraints simultaneously.
+
+#### B. Backtracking Search & Forward Checking
+* **Backtracking**: The AI schedules exams one by one. If it reaches a point where no available teacher or room satisfies the constraints for the next exam, it "backtracks" (steps backward, changes the previous assignment), and tries a different path.
+* **Forward Checking**: The AI looks ahead. When it assigns *Room 101* to an exam on `2026-10-10` at `09:00 AM`, it instantly removes Room 101 from the list of available domains for all other overlapping exams. This prevents it from exploring dead-end paths.
+
+#### C. Workload & Capacity Heuristics
+* **Workload Balancing**: The AI prioritizes assigning invigilators with the lowest current duties (using a priority queue heap). This prevents workload bias.
+* **Capacity Matching (Best-Fit)**: The AI matches exam student sizes to the smallest available room that can accommodate them, preventing seat wastage.
+
+#### D. Relational Database & Triggers
+* **3NF Schema**: The database tables (`Users`, `Faculty`, `Rooms`, `Exams`, `Allocations`, `Audit_Log`) are structured to prevent duplicate data storage.
+* **Triggers**: Automated programs running inside the database that recalculate duties and enforce bounds. If you delete an allocation, a trigger automatically decreases that faculty member's `assigned_duties` count.
+
+---
+
+### 3. Key Use Cases
+
+* **Batch CSV Imports**: Upload raw timetables containing columns like `Exam Type`, `Date`, `Time Slot`, `Faculty Name`, and `Room Number` to populate the database in bulk.
+* **AI Solve Action**: Hit a button to let the algorithm resolve scheduling gaps.
+* **Manual Override & Warnings**: Manually re-route an exam to a different room or instructor. The system will alert you if the change creates a conflict (e.g. double-booking).
+* **Audit Trail**: View a chronological history of system changes (e.g. when an override happened, who did it, and what conflict was bypassed).
+* **Reporting**: Export visual PDF reports (complete with the Sahyadri logo) and Excel workbooks detailing room utilization and faculty workloads.
+
+---
+
+### 4. A Day in the Life: Practical Use Example (Based on your Dataset)
+
+Here is how **the Exam Coordinator** uses the system to manage the **CIE** exams scheduled for October 2026:
+
+#### Step 1: Pre-requisites & Import
+On Monday morning, the Exam Coordinator logs into the portal. They go to the **Exams** tab, click **Import CSV**, and upload `sampledatanoconflict.csv`. 
+* The system reads row 2: `CIE` exam on `2026-10-10` at `09:00 AM - 11:00 AM`, assigned to invigilator **Dr. Sadhana Rai** in Room **101**.
+* It reads row 3: `CIE` exam on the same slot, assigned to **Dr. Gurusiddayya Hiremath** in Room **102**.
+* The database populates all 45 exam sessions, rooms (101 to 215), and faculty profiles.
+
+Step 2: Running the AI Solver
+The Exam Coordinator wants to verify if there are any conflicts in this imported dataset. They navigate to the allocations dashboard and click **Run CSP Solver**. 
+* The solver scans the database. Because this is the "no-conflict" dataset, the solver verifies all constraints are satisfied, updates the workload balances (setting each instructor's duty count to `1` or `2` depending on their dates), and flashes:
+  `[SUCCESS] AI CSP Solver complete. Successfully scheduled 45 exam duties.`
+
+Step 3: Resolving a Conflict (Manual Override)
+On Tuesday afternoon, **Dr. Sadhana Rai** reports a scheduling conflict on `2026-10-10` during the `09:00 AM - 11:00 AM` slot and asks to be replaced.
+* The Exam Coordinator opens the allocations dashboard, finds the Room **101** entry, and clicks **Override**.
+* They open the dropdown to select a replacement. If they try selecting **Ms. Soumya Kulal**, the system instantly alerts them: *"Conflict Warning: Selected instructor Ms. Soumya Kulal is already assigned to the CIE exam in Room 104 during this time slot."*
+* Backed by this warning, the Exam Coordinator changes the selection and assigns **Dr. Pushpalatha K** instead.
+* They enter the reason: *"Faculty replacement: Dr. Sadhana Rai reported unavailable. Replaced with Dr. Pushpalatha K."* and save the override.
+* The database **trigger** fires: it decreases `Dr. Sadhana Rai`'s duties count and increases `Dr. Pushpalatha K`'s duties count automatically.
+
+Step 4: Generating Reports for the Department
+On Wednesday, the Exam Coordinator clicks "Export PDF" to distribute the final schedules.
+* The PDF report is generated. At the top of the header, the green **Sahyadri logo** is displayed.
+* Section 4 (**4. MANUAL OVERRIDES & RESOLVED CONFLICTS SUMMARY**) lists:
+  * **Timestamp**: `2026-08-04 11:45:15`
+  * **Action / Source**: `Manual Override (Admin)`
+  * **Details**: *"Faculty replacement: Dr. Sadhana Rai reported unavailable. Replaced with Dr. Pushpalatha K. | Conflicts Overridden: None"*
+
+The Exam Coordinator downloads the PDF and distributes it to the staff rooms. The exam session is set up and conflict-free!
