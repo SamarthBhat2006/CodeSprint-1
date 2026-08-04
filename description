@@ -1,0 +1,31 @@
+1. Project Description & Purpose
+This system is an automated, web-based tool designed to solve the complex task of scheduling examinations and allocating invigilators (faculty duties) across classrooms without scheduling conflicts. It replaces error-prone spreadsheet processes with an intelligent constraint-solving algorithm.
+
+2. The Tech Stack
+Frontend: HTML5 (semantic layout), Vanilla CSS (custom properties, glassmorphic dark/light themes), and JavaScript (dynamic theme state management).
+Backend: Python with Flask (routing, session auth, PDF/Excel generation).
+Database: SQLite (file-based relational engine, 3NF schema, custom logic triggers).
+AI Core: Classical Artificial Intelligence Constraint Satisfaction Problem (CSP) Solver.
+  
+3. Core Concepts & Architecture
+Constraint Satisfaction Problem (CSP): The assignment engine uses Backtracking Search, Forward Checking, and Greedy Workload Heuristics to resolve constraints:
+Hard Constraints: Room capacity limits, room availability, department bias prevention (faculty cannot invigilate their own department exams), availability calendars, and double-booking overlaps.
+Heuristics: Workload balance (greedy selection of least-busy faculty) and best-fit capacity matching (minimizing empty desks).
+Data Structures & Auditing: FIFO Queue queues manual overrides, and a dedicated database logging system tracks every change for administrative accountability.
+  
+4. Database Triggers (Automated Integrity)
+Six SQLite triggers run automatically inside the database to enforce business rules without relying on application code:
+
+increase_assigned_duties (After Insert): Automatically increments a faculty member's count when a duty is assigned.
+decrease_assigned_duties (After Delete): Decrements the count when a duty is removed.
+adjust_assigned_duties_on_update (After Update): Rebalances counts when swapping faculty on an exam.
+log_allocation_update (After Update): Automatically writes audit trail rows to Audit_Log on schedule updates.
+check_max_duties_before_insert (Before Insert): Blocks allocation inserts if faculty exceeds their maximum allowed duties.
+check_max_duties_before_update (Before Update): Blocks faculty updates if the replacement faculty exceeds their maximum allowed duties.
+
+  
+5. Primary Use Cases
+Data Import: Batch-upload exam and faculty spreadsheets via CSV.
+Auto-Scheduling: Execute the AI solver to generate a complete, balanced allocation plan.
+Manual Override & Auditing: Allow coordinators to override rules (e.g. force-assign a busy instructor) which records the exact override reason and bypassed conflict details.
+Compliance Reporting: Export visual, print-ready PDF reports and multi-sheet Excel workbooks including workloads, room utilization metrics, and audit summary logs.
