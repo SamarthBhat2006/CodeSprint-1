@@ -7,7 +7,7 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 import datetime
 import io
 from reportlab.lib.pagesizes import letter
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib import colors
 
@@ -1021,12 +1021,18 @@ def allocations_override():
         )
 
         # Log change to Audit_Log table explicitly
+        log_details = f"Modified Allocation ID {payload['alloc_id']}. Room ID: {payload['room_id']}, Faculty ID: {payload['faculty_id']}. Reason: {payload['override_reason']}"
+        if has_warnings:
+            log_details += f" | Conflicts Overridden: {'; '.join(warning_msg)}"
+        else:
+            log_details += " | Conflicts Overridden: None"
+
         cursor.execute("""
             INSERT INTO Audit_Log (action, details, user_id)
             VALUES (?, ?, ?);
         """, (
             "MANUAL_OVERRIDE",
-            f"Modified Allocation ID {payload['alloc_id']}. Room ID: {payload['room_id']}, Faculty ID: {payload['faculty_id']}. Reason: {payload['override_reason']}",
+            log_details,
             payload["coordinator_id"]
         ))
         
@@ -1102,6 +1108,17 @@ def export_pdf():
             ORDER BY r.room_number ASC;
         """)
         rooms = [dict(row) for row in cursor.fetchall()]
+
+        # 4. Fetch Manual Overrides & resolved conflicts
+        cursor.execute("""
+            SELECT al.timestamp, al.action, al.details, u.name AS user_name
+            FROM Audit_Log al
+            LEFT JOIN Users u ON al.user_id = u.id
+            WHERE al.action IN ('MANUAL_OVERRIDE', 'CONFLICT_RESOLVED', 'SOLVER_FIX')
+            ORDER BY al.timestamp DESC;
+        """)
+        overrides = [dict(row) for row in cursor.fetchall()]
+        
         conn.close()
     except Exception as e:
         flash(f"Database Query Error: {e}", "danger")
@@ -1175,9 +1192,26 @@ def export_pdf():
         textColor=colors.HexColor('#1c1c1c')
     )
     
-    # Header
-    story.append(Paragraph("EXAMINATION ALLOCATION SYSTEM REPORT", title_style))
-    story.append(Paragraph(f"Generated on: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | Scope: System Coordinator", subtitle_style))
+    # Header with Sahyadri logo
+    logo_path = os.path.join(app.root_path, "static", "images", "logo.png")
+    if os.path.exists(logo_path):
+        logo_img = Image(logo_path, width=75, height=61)
+        header_table = Table([[logo_img, [
+            Paragraph("EXAMINATION ALLOCATION SYSTEM REPORT", ParagraphStyle('TitleL', parent=title_style, alignment=0)),
+            Paragraph(f"Generated on: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | Scope: System Coordinator | SAHYADRI SCHEDULER", ParagraphStyle('SubL', parent=subtitle_style, alignment=0))
+        ]]], colWidths=[85, 455])
+        header_table.setStyle(TableStyle([
+            ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+            ('ALIGN', (0,0), (0,0), 'CENTER'),
+            ('LEFTPADDING', (0,0), (-1,-1), 0),
+            ('RIGHTPADDING', (0,0), (-1,-1), 0),
+            ('TOPPADDING', (0,0), (-1,-1), 0),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 10),
+        ]))
+        story.append(header_table)
+    else:
+        story.append(Paragraph("EXAMINATION ALLOCATION SYSTEM REPORT", title_style))
+        story.append(Paragraph(f"Generated on: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | Scope: System Coordinator", subtitle_style))
     story.append(Spacer(1, 10))
     
     # Table styling helpers
@@ -1282,6 +1316,37 @@ def export_pdf():
         t = Table(data, colWidths=[100, 120, 80, 80, 80, 80])
         t.setStyle(t_style)
         story.append(t)
+    story.append(Spacer(1, 10))
+    
+    # SECTION 4: Manual Overrides & Resolved Conflicts Summary
+    story.append(Paragraph("4. MANUAL OVERRIDES & RESOLVED CONFLICTS SUMMARY", section_heading))
+    if not overrides:
+        story.append(Paragraph("No manual overrides or automated scheduling fixes have been logged in the system.", td_style))
+    else:
+        overrides_data = [[
+            Paragraph("Timestamp", th_style),
+            Paragraph("Action / Source", th_style),
+            Paragraph("Override/Resolution Details", th_style)
+        ]]
+        for o in overrides:
+            action_type = o['action']
+            if action_type == 'MANUAL_OVERRIDE':
+                source = f"Manual Override ({o['user_name'] or 'Coordinator'})"
+            elif action_type == 'CONFLICT_RESOLVED':
+                source = "Conflict Auto-Resolved"
+            elif action_type == 'SOLVER_FIX':
+                source = "AI Solver Allocation"
+            else:
+                source = action_type
+                
+            overrides_data.append([
+                Paragraph(o['timestamp'], td_style),
+                Paragraph(source, td_bold_style),
+                Paragraph(o['details'], td_style)
+            ])
+        t_overrides = Table(overrides_data, colWidths=[90, 110, 340])
+        t_overrides.setStyle(t_style)
+        story.append(t_overrides)
         
     doc.build(story)
     buffer.seek(0)
@@ -1330,6 +1395,7 @@ def export_excel():
         cursor.execute("SELECT name, department, email, max_duties, assigned_duties FROM Faculty ORDER BY name ASC;")
         faculty = [dict(row) for row in cursor.fetchall()]
         
+        # 3. Fetch Rooms
         cursor.execute("""
             SELECT r.room_number, r.building, r.capacity,
                    COUNT(a.id) AS num_exams,
@@ -1341,6 +1407,17 @@ def export_excel():
             ORDER BY r.room_number ASC;
         """)
         rooms = [dict(row) for row in cursor.fetchall()]
+
+        # 4. Fetch Manual Overrides & resolved conflicts
+        cursor.execute("""
+            SELECT al.timestamp, al.action, al.details, u.name AS user_name
+            FROM Audit_Log al
+            LEFT JOIN Users u ON al.user_id = u.id
+            WHERE al.action IN ('MANUAL_OVERRIDE', 'CONFLICT_RESOLVED', 'SOLVER_FIX')
+            ORDER BY al.timestamp DESC;
+        """)
+        overrides = [dict(row) for row in cursor.fetchall()]
+        
         conn.close()
     except Exception as e:
         flash(f"Database Query Error: {e}", "danger")
@@ -1433,6 +1510,27 @@ def export_excel():
             util_pct
         ])
     apply_formatting(ws_rooms, 6)
+
+    # 4. Tab: Manual Overrides & Conflicts
+    ws_overrides = wb.create_sheet(title="Manual Overrides & Conflicts")
+    ws_overrides.append(["Timestamp", "Action / Source", "Override/Resolution Details"])
+    for o in overrides:
+        action_type = o['action']
+        if action_type == 'MANUAL_OVERRIDE':
+            source = f"Manual Override ({o['user_name'] or 'Coordinator'})"
+        elif action_type == 'CONFLICT_RESOLVED':
+            source = "Conflict Auto-Resolved"
+        elif action_type == 'SOLVER_FIX':
+            source = "AI Solver Allocation"
+        else:
+            source = action_type
+            
+        ws_overrides.append([
+            o['timestamp'],
+            source,
+            o['details']
+        ])
+    apply_formatting(ws_overrides, 3)
     
     # Write to memory buffer
     buffer = io.BytesIO()
