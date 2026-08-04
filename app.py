@@ -19,6 +19,20 @@ app.secret_key = "exam_allocation_secret_key_123"
 import os
 DB_FILE = os.environ.get("DB_FILE", "database.db")
 
+# Vercel serverless environment compatibility (ephemeral database)
+if "VERCEL" in os.environ:
+    import shutil
+    tmp_db_file = "/tmp/database.db"
+    if not os.path.exists(tmp_db_file):
+        if os.path.exists("database.db"):
+            shutil.copy("database.db", tmp_db_file)
+        else:
+            from db_init import initialize_database
+            os.environ["DB_FILE"] = tmp_db_file
+            initialize_database(seed_csv=False)
+    os.environ["DB_FILE"] = tmp_db_file
+    DB_FILE = tmp_db_file
+
 def get_db_connection():
     """
     Creates and returns a connection to the SQLite database.
