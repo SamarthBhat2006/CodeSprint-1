@@ -12,6 +12,12 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
     
+    <script>
+        // Immediate theme application to prevent flash
+        const savedTheme = localStorage.getItem("theme") || "dark";
+        document.documentElement.setAttribute("data-theme", savedTheme);
+    </script>
+    
     <style>
         body {
             background-color: var(--surface-void-canvas);
@@ -67,10 +73,11 @@
 <div class="spotlight-radial"></div>
 
 <div class="login-card">
-    <!-- Monogram System Logo -->
+    <!-- System Logo -->
     <div class="d-flex justify-content-center mb-4">
-        <div class="monogram-logo">
-            <span>[N]</span> NEXUS ALLOCATOR
+        <div class="system-logo-container text-center">
+            <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Sahyadri Logo" class="system-logo-img">
+            <div class="system-logo-text">SAHYADRI SCHEDULER</div>
         </div>
     </div>
 
@@ -102,6 +109,12 @@
 
         <button type="submit" class="btn-pill-outline w-100 py-2">Initialize Session</button>
     </form>
+
+    <div class="d-flex justify-content-center mt-4 pt-3 border-top border-secondary-subtle">
+        <button id="theme-toggle" class="btn-theme-toggle">
+            <span>◑</span> TOGGLE LIGHT / DARK
+        </button>
+    </div>
 </div>
 
 <!-- Bootstrap 5 JS Bundle -->

@@ -80,3 +80,19 @@
   --surface-carbon-surface: #1c1c1c;
   --surface-periwinkle-wash: #7089ba;
 }
+
+/* Light Theme overrides */
+[data-theme="light"] {
+  --color-void: #ffffff;
+  --color-carbon: #f4f5f6;
+  --color-graphite: #cccccc;
+  --color-steel: #666666;
+  --color-ash: #444444;
+  --color-paper: #111111;
+  --color-periwinkle-annotation: #3c5685;
+
+  --surface-void-canvas: #ffffff;
+  --surface-carbon-surface: #f4f5f6;
+  --surface-periwinkle-wash: #3c5685;
+}
+

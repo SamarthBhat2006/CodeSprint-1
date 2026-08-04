@@ -1,7 +1,22 @@
 // Centralized client-side scripts for the Examination Allocation System
 
+// Immediate theme application to prevent FOUC
+const currentTheme = localStorage.getItem("theme") || "dark";
+document.documentElement.setAttribute("data-theme", currentTheme);
+
 document.addEventListener("DOMContentLoaded", () => {
     console.log("[Index System] Initialized successfully under blueprint specifications.");
+    
+    // Theme toggle buttons click handler
+    const themeToggles = document.querySelectorAll("#theme-toggle");
+    themeToggles.forEach(toggle => {
+        toggle.addEventListener("click", (e) => {
+            e.preventDefault();
+            const activeTheme = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+            document.documentElement.setAttribute("data-theme", activeTheme);
+            localStorage.setItem("theme", activeTheme);
+        });
+    });
     
     // Auto-dismiss Flash Alerts after 5 seconds
     const alerts = document.querySelectorAll(".alert");
@@ -36,3 +51,4 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 });
+

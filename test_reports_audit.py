@@ -34,8 +34,12 @@ class ReportsAndAuditTestCase(unittest.TestCase):
         self.cursor.execute("INSERT INTO Allocations (exam_id, room_id, faculty_id) VALUES (?, ?, ?);", (self.exam_id, self.room_id, self.fac_id))
         self.alloc_id = self.cursor.lastrowid
         
-        # Seed an audit log entry
+        # Seed audit log entries
         self.cursor.execute("INSERT INTO Audit_Log (action, details, user_id) VALUES ('TEST_ACTION', 'Test log entry description', 1);")
+        self.cursor.execute("""
+            INSERT INTO Audit_Log (action, details, user_id)
+            VALUES ('MANUAL_OVERRIDE', 'Modified Allocation ID 1. Room ID: 1, Faculty ID: 1. Reason: Adjusting schedule | Conflicts Overridden: Selected classroom is already allocated to exam Calculus', 1);
+        """)
         
         self.conn.commit()
 
@@ -96,12 +100,17 @@ class ReportsAndAuditTestCase(unittest.TestCase):
             self.assertIn("Duty Allocations", wb.sheetnames)
             self.assertIn("Faculty Workload", wb.sheetnames)
             self.assertIn("Room Utilization", wb.sheetnames)
+            self.assertIn("Manual Overrides & Conflicts", wb.sheetnames)
             
             # Verify some seeded content in sheet
             sheet = wb["Duty Allocations"]
             self.assertEqual(sheet["A2"].value, "Calculus")
             self.assertEqual(sheet["E2"].value, "LH-201")
             self.assertEqual(sheet["G2"].value, "Ada Lovelace")
+
+            sheet_overrides = wb["Manual Overrides & Conflicts"]
+            self.assertEqual(sheet_overrides["B2"].value, "Manual Override (Sam)")  # Action type mapped to human-readable string
+            self.assertIn("Conflicts Overridden", sheet_overrides["C2"].value)
 
     def test_audit_log_authenticated(self):
         """Verify that authenticated users can access the audit log visualizer page."""

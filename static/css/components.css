@@ -140,23 +140,91 @@
     color: var(--color-periwinkle-annotation);
 }
 
-/* Monogram Logo */
-.monogram-logo {
+/* System Logo Container */
+.system-logo-container {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: var(--spacing-8);
-    font-weight: var(--font-weight-medium);
-    font-size: var(--text-body);
+    justify-content: center;
+}
+
+.system-logo-img {
+    height: 70px;
+    width: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.15));
+}
+
+.system-logo-text {
+    font-family: var(--font-raveo-variable);
+    font-weight: var(--font-weight-w1000);
+    font-size: 16px;
+    letter-spacing: 0.12em;
     color: var(--color-paper);
+    margin-top: var(--spacing-12);
     text-transform: uppercase;
 }
 
-.monogram-logo span {
-    border: 1px solid var(--color-paper);
-    padding: 2px 6px;
-    border-radius: var(--radius-md);
+/* Sidebar Logo Container */
+.sidebar-logo-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.sidebar-logo-img {
+    height: 55px;
+    width: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.15));
+}
+
+.sidebar-logo-text {
     font-family: var(--font-geist-mono);
-    font-size: 12px;
+    font-weight: var(--font-weight-medium);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--color-paper);
+    margin-top: var(--spacing-8);
+    text-transform: uppercase;
+}
+
+/* Theme Toggle Button */
+.btn-theme-toggle {
+    background: transparent !important;
+    border: 1px dashed var(--color-steel) !important;
+    color: var(--color-steel) !important;
+    border-radius: var(--radius-buttons) !important;
+    padding: var(--spacing-6) var(--spacing-12) !important;
+    font-family: var(--font-geist-mono);
+    font-size: 9px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: all 0.15s ease-in-out !important;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-6);
+    text-decoration: none !important;
+}
+
+.btn-theme-toggle:hover {
+    border-color: var(--color-paper) !important;
+    color: var(--color-paper) !important;
+    background-color: rgba(128, 128, 128, 0.1) !important;
+}
+
+/* Light Theme Component Tweaks */
+[data-theme="light"] .dashed-container {
+    border: 1px dashed var(--color-graphite);
+}
+[data-theme="light"] .dashed-container-carbon {
+    border: 1px dashed var(--color-graphite);
+}
+[data-theme="light"] .table-wireframe tr:hover td {
+    background-color: rgba(200, 200, 200, 0.25);
+    color: var(--color-paper);
 }
 
 /* Danger Outlined Pill Button for Dangerous/Reset Actions */
@@ -178,3 +246,4 @@
     background-color: #ef4444 !important;
     color: var(--color-paper) !important;
 }
+

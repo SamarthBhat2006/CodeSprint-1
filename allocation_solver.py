@@ -120,23 +120,27 @@ class CSPSolver:
         allocs = [dict(row) for row in cursor.fetchall()]
         
         to_delete = set()
+        to_delete_reasons = {}
         
         # 1. Check individual allocation constraints (capacity, department, availability)
         for a in allocs:
             # Constraint 1: Room capacity
             if a["num_students"] > a["capacity"]:
                 to_delete.add(a["alloc_id"])
+                to_delete_reasons[a["alloc_id"]] = f"Room capacity ({a['capacity']}) exceeded by student count ({a['num_students']})"
                 continue
                 
             # Constraint 2: Room not available
             if not a["room_available"]:
                 to_delete.add(a["alloc_id"])
+                to_delete_reasons[a["alloc_id"]] = f"Classroom LH-{a['room_number']} is marked unavailable"
                 continue
                 
             if a["faculty_id"]:
                 # Constraint 3: Faculty cannot invigilate own department exams
                 if a["faculty_dept"] == a["exam_dept"]:
                     to_delete.add(a["alloc_id"])
+                    to_delete_reasons[a["alloc_id"]] = f"Department bias (Faculty {a['faculty_name']} from {a['faculty_dept']} invigilating {a['exam_dept']})"
                     continue
                     
                 # Constraint 4: Faculty availability calendar
@@ -144,6 +148,7 @@ class CSPSolver:
                     available_dates = [d.strip() for d in a["faculty_avail"].split(",")]
                     if a["date"] not in available_dates:
                         to_delete.add(a["alloc_id"])
+                        to_delete_reasons[a["alloc_id"]] = f"Invigilator {a['faculty_name']} not available on date {a['date']}"
                         continue
 
         # 2. Check double booking / timing overlaps
@@ -158,13 +163,29 @@ class CSPSolver:
                     if a1["room_id"] == a2["room_id"]:
                         to_delete.add(a1["alloc_id"])
                         to_delete.add(a2["alloc_id"])
+                        reason = f"Room double booking for room {a1['room_number']} between '{a1['subject']}' and '{a2['subject']}'"
+                        to_delete_reasons[a1["alloc_id"]] = reason
+                        to_delete_reasons[a2["alloc_id"]] = reason
                         
                     # Check Faculty overlap
                     if a1["faculty_id"] and a2["faculty_id"] and a1["faculty_id"] == a2["faculty_id"]:
                         to_delete.add(a1["alloc_id"])
                         to_delete.add(a2["alloc_id"])
+                        reason = f"Invigilator double booking for {a1['faculty_name']} between '{a1['subject']}' and '{a2['subject']}'"
+                        to_delete_reasons[a1["alloc_id"]] = reason
+                        to_delete_reasons[a2["alloc_id"]] = reason
 
         if to_delete:
+            # Log each resolved conflict in Audit_Log
+            for alloc_id in to_delete:
+                matching_alloc = next((al for al in allocs if al["alloc_id"] == alloc_id), None)
+                subject = matching_alloc["subject"] if matching_alloc else "Unknown Exam"
+                details = f"Resolved Conflict: Auto-removed conflicting allocation for exam '{subject}'. Conflict: {to_delete_reasons.get(alloc_id, 'Scheduling constraint violated')}. Fixed by: De-allocating to trigger automatic rescheduling."
+                cursor.execute("""
+                    INSERT INTO Audit_Log (action, details)
+                    VALUES (?, ?);
+                """, ("CONFLICT_RESOLVED", details))
+
             # Delete conflicting allocations
             placeholders = ",".join("?" for _ in to_delete)
             cursor.execute(f"DELETE FROM Allocations WHERE id IN ({placeholders});", list(to_delete))
@@ -228,6 +249,26 @@ class CSPSolver:
                     "INSERT INTO Allocations (exam_id, room_id, faculty_id) VALUES (?, ?, ?);",
                     (exam_id, room_id, faculty_id)
                 )
+                # Fetch details for the audit log
+                cursor.execute("SELECT subject FROM Exams WHERE id = ?;", (exam_id,))
+                exam_row = cursor.fetchone()
+                exam_name = exam_row[0] if exam_row else "Unknown Subject"
+                
+                cursor.execute("SELECT room_number FROM Rooms WHERE id = ?;", (room_id,))
+                room_row = cursor.fetchone()
+                room_name = room_row[0] if room_row else "Unknown Room"
+                
+                fac_name = "UNASSIGNED"
+                if faculty_id:
+                    cursor.execute("SELECT name FROM Faculty WHERE id = ?;", (faculty_id,))
+                    fac_row = cursor.fetchone()
+                    fac_name = fac_row[0] if fac_row else "Unknown Faculty"
+                    
+                details = f"AI CSP Solver Fix: Successfully scheduled exam '{exam_name}' in room {room_name} with invigilator '{fac_name}' under all constraints."
+                cursor.execute("""
+                    INSERT INTO Audit_Log (action, details)
+                    VALUES (?, ?);
+                """, ("SOLVER_FIX", details))
             conn.commit()
             conn.close()
 
