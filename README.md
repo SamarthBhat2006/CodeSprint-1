@@ -168,7 +168,9 @@ Triggers run automatically inside the database to protect integrity and keep cou
    ```bash
    python app.py
    ```
-   Open `http://127.0.0.1:5000` in your web browser. Login with `admin` / `admin123`.
+   Open `http://127.0.0.1:5000` in your web browser. Login with `admin` / `admin123`
+   OR
+   open the vercel link `code-sprint-1.vercel.app` in your web browser. Login with the same credentials as above
 
 ---
 
